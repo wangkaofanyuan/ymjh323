@@ -1,0 +1,2599 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="氣球跑車衝衝衝競賽製作指南：8 步驟圖解、90 cm 跑道物理模擬器、現場除錯診斷與 60 分鐘分工表。" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>破風長軸號 Aero-Wedge V1｜氣球跑車衝衝衝・極限距離視覺化製作指南</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --teal: #0d9488;
+      --teal-soft: #f0fdfa;
+      --orange: #ea580c;
+      --orange-soft: #fff7ed;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --radius: 14px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --mono: ui-monospace, 'Cascadia Code', 'Consolas', monospace;
+      --sans: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(37, 99, 235, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(37, 99, 235, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+      line-height: 1.65;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1d4ed8, #0284c7);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .btn.active,
+    .btn.primary {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .btn.primary:hover {
+      background: #1d4ed8;
+      color: #fff;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Spec Strip */
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .spec-card {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 11px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .spec-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .spec-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    .spec-sub {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Stepper Rail */
+    .stepper-rail {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .step-tabs {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(105px, 1fr));
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .step-tab {
+      border: 1px solid var(--border-light);
+      background: var(--surface-alt);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: var(--sans);
+    }
+
+    .step-tab:hover {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .step-tab.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
+    }
+
+    .step-tab .num {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.72;
+      display: block;
+    }
+
+    .step-tab .name {
+      font-size: 12.5px;
+      font-weight: 700;
+      display: block;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Step Card */
+    .step-section {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .step-section.hidden {
+      display: none;
+    }
+
+    .step-header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border-light);
+      background: linear-gradient(90deg, #f8fafc, #ffffff);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .step-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .step-pill {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #fff;
+    }
+
+    .step-header h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .tag.role-a { background: var(--blue-soft); color: var(--blue); border-color: #bfdbfe; }
+    .tag.role-b { background: var(--teal-soft); color: var(--teal); border-color: #99f6e4; }
+    .tag.role-c { background: var(--orange-soft); color: var(--orange); border-color: #fed7aa; }
+    .tag.time { background: #f1f5f9; color: #334155; border-color: #cbd5e1; font-family: var(--mono); }
+
+    .step-body {
+      display: grid;
+      grid-template-columns: 1.38fr 1fr;
+      gap: 0;
+    }
+
+    @media (max-width: 960px) {
+      .step-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .visual-pane {
+      padding: 18px;
+      background: #fbfdff;
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    @media (max-width: 960px) {
+      .visual-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border-light);
+      }
+    }
+
+    .svg-frame {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #dbe4f0;
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.03);
+    }
+
+    .svg-frame svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding: 0 4px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 4px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .swatch.cut { background: var(--red); }
+    .swatch.fold { border-top: 3px dashed var(--blue); height: 0; }
+    .swatch.tape { background: #fbbf24; height: 7px; opacity: 0.7; }
+    .swatch.flow { background: var(--orange); }
+
+    .guide-pane {
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .action-list {
+      margin: 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14.5px;
+    }
+
+    .action-list li strong {
+      color: #0f172a;
+    }
+
+    .callout {
+      border-radius: 11px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      border-left: 4px solid;
+    }
+
+    .callout-title {
+      font-weight: 800;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .callout.physics {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+      color: #1e3a8a;
+    }
+
+    .callout.warn {
+      background: var(--red-soft);
+      border-color: var(--red);
+      color: #7f1d1d;
+    }
+
+    .callout.tip {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: #14532d;
+    }
+
+    .step-footer {
+      padding: 12px 22px;
+      background: var(--surface-alt);
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Interactive Lab Section */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 980px) {
+      .lab-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel h3 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .panel-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .sim-controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .sim-controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ctrl {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .ctrl label span {
+      font-family: var(--mono);
+      color: var(--blue);
+    }
+
+    .ctrl input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    .ctrl select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      font-family: var(--sans);
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .sim-canvas-wrap {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      margin-bottom: 12px;
+    }
+
+    #simCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .sim-readout {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .readout-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .readout-box .k {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    .readout-box .v {
+      font-size: 16px;
+      font-weight: 800;
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    /* Troubleshooter */
+    .diag-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .diag-btn {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      cursor: pointer;
+      font-family: var(--sans);
+    }
+
+    .diag-btn.active {
+      background: var(--orange);
+      color: #fff;
+      border-color: var(--orange);
+    }
+
+    .diag-result {
+      background: #fffaf5;
+      border: 1px solid #fed7aa;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 13.5px;
+    }
+
+    /* Timeline & Checklist */
+    .gantt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    .gantt-table th,
+    .gantt-table td {
+      border: 1px solid var(--border-light);
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .gantt-table th {
+      background: #f1f5f9;
+      font-weight: 800;
+    }
+
+    .checklist {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chk-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-light);
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chk-item input {
+      margin-top: 3px;
+      accent-color: var(--green);
+      transform: scale(1.15);
+    }
+
+    .chk-item.checked {
+      background: var(--green-soft);
+      border-color: #86efac;
+      text-decoration: line-through;
+      color: #166534;
+    }
+
+    /* SVG Animations */
+    @keyframes flowDash {
+      from { stroke-dashoffset: 36; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .anim-flow {
+      stroke-dasharray: 8 4;
+      animation: flowDash 0.8s linear infinite;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+
+    .anim-pulse {
+      animation: pulseSoft 1.8s ease-in-out infinite;
+    }
+
+    /* Print Styling */
+    @media print {
+      body { background: #fff; }
+      .topbar, .stepper-rail, .step-footer, .no-print { display: none !important; }
+      .step-section { display: block !important; break-inside: avoid; box-shadow: none; border: 1px solid #94a3b8; }
+      .step-body { grid-template-columns: 1.25fr 1fr; }
+    }
+    /* ---- Optimization additions ---- */
+    html { scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+    .btn, .step-tab, .diag-btn { min-height: 40px; }
+    .step-tab.active:focus-visible { outline-color: var(--orange); }
+    .step-tabs { scroll-snap-type: x proximity; }
+    .step-tab { scroll-snap-align: start; }
+    .chk-item:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+    @media (max-width: 640px) {
+      html { scroll-padding-top: 8px; }
+      .topbar { position: static; padding: 10px 14px; }
+      .brand p { display: none; }
+      .brand h1 { font-size: 16px; }
+      .container { padding: 12px; }
+      .step-header { padding: 14px; }
+      .guide-pane { padding: 16px; }
+      .sim-readout { grid-template-columns: repeat(2, 1fr); }
+      .svg-frame { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .svg-frame svg { min-width: 640px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">AW1</div>
+        <div>
+          <h1>破風長軸號 Aero-Wedge V1｜氣球跑車極限製作指南</h1>
+          <p>依據東光國小 C.「氣球跑車衝衝衝」競賽規則設計・免尺對摺成型・低風阻・超長軸距・粗管低阻直噴</p>
+        </div>
+      </div>
+      <div class="mode-bar">
+        <button class="btn active" id="btnModeSingle" aria-pressed="true" onclick="setViewMode('single')">逐步驟模式</button>
+        <button class="btn" id="btnModeAll" aria-pressed="false" onclick="setViewMode('all')">全部步驟一覽</button>
+        <button class="btn" onclick="scrollToLab()">物理模擬 & 偏航除錯</button>
+        <button class="btn" onclick="window.print()">列印藍圖</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Engineering Spec Strip -->
+    <section class="spec-strip">
+      <div class="spec-card">
+        <div class="spec-label">全車目標淨重</div>
+        <div class="spec-value">34 ~ 39 g</div>
+        <div class="spec-sub">比傳統紙盒輕 50%，滑行更遠</div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">超長直行軸距</div>
+        <div class="spec-value">18.6 cm</div>
+        <div class="spec-sub">輪距 14.0 cm・防甩尾不側翻</div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">動力與氣流構型</div>
+        <div class="spec-value">粗吸管・0°直噴</div>
+        <div class="spec-sub">低管損爆發 → 氣球速癟低風阻滑行</div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">減阻黑科技</div>
+        <div class="spec-value">包圓＋擴口＋石墨</div>
+        <div class="spec-sub">100% 合法運用現場材料與鉛筆</div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">預估實測潛力</div>
+        <div class="spec-value" style="color: var(--blue);">15 ~ 22 m</div>
+        <div class="spec-sub">光滑地面・偏航角壓至 &lt; 0.5°</div>
+      </div>
+    </section>
+
+    <!-- Stepper Navigation Rail -->
+    <nav class="stepper-rail" id="stepperRail" aria-label="製作步驟">
+      <div class="step-tabs" id="stepTabs">
+        <button class="step-tab active" data-step="0" onclick="goStep(0)">
+          <span class="num">STEP 00</span>
+          <span class="name">規則與材料分配</span>
+        </button>
+        <button class="step-tab" data-step="1" onclick="goStep(1)">
+          <span class="num">STEP 01</span>
+          <span class="name">免尺A4展開畫線</span>
+        </button>
+        <button class="step-tab" data-step="2" onclick="goStep(2)">
+          <span class="num">STEP 02</span>
+          <span class="name">立體鼻錐與搖籃</span>
+        </button>
+        <button class="step-tab" data-step="3" onclick="goStep(3)">
+          <span class="num">STEP 03</span>
+          <span class="name">前後噴管定位架</span>
+        </button>
+        <button class="step-tab" data-step="4" onclick="goStep(4)">
+          <span class="num">STEP 04</span>
+          <span class="name">零阻力輪組改裝</span>
+        </button>
+        <button class="step-tab" data-step="5" onclick="goStep(5)">
+          <span class="num">STEP 05</span>
+          <span class="name">四輪同軸平行裝</span>
+        </button>
+        <button class="step-tab" data-step="6" onclick="goStep(6)">
+          <span class="num">STEP 06</span>
+          <span class="name">粗管直噴氣密鎖</span>
+        </button>
+        <button class="step-tab" data-step="7" onclick="goStep(7)">
+          <span class="num">STEP 07</span>
+          <span class="name">雙階段調校必勝</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== STEP 0 ==================== -->
+    <article class="step-section" data-step="0">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 00</span>
+          <h2>競賽規則紅線與主辦材料最佳化配置</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-a">全員盤點</span>
+          <span class="tag time">00:00 - 03:00 (3 min)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern id="grid0" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#f1f5f9" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <rect width="840" height="430" fill="url(#grid0)"/>
+              <text x="20" y="28" font-size="15" font-weight="800" fill="#0f172a">主辦單位材料配置戰略圖（嚴禁自備額外材料或小刀，僅可自備鉛筆、橡皮擦）</text>
+
+              <!-- Left: Materials Allocation -->
+              <rect x="20" y="44" width="490" height="366" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+              <text x="36" y="68" font-size="13" font-weight="800" fill="#2563eb">一、3 片 A4 紙板（21 × 29.7 cm）分工</text>
+
+              <!-- 3 A4 Boards -->
+              <rect x="36" y="80" width="136" height="90" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+              <text x="104" y="103" text-anchor="middle" font-size="12" font-weight="800" fill="#1d4ed8">第 1 片 A4</text>
+              <text x="104" y="122" text-anchor="middle" font-size="11" fill="#334155">一體摺疊主車身</text>
+              <text x="104" y="139" text-anchor="middle" font-size="10.5" fill="#475569">破風鼻錐 + V型搖籃</text>
+              <text x="104" y="158" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">零裁廢・免尺4等分</text>
+
+              <rect x="184" y="80" width="146" height="90" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+              <text x="257" y="103" text-anchor="middle" font-size="12" font-weight="800" fill="#0f766e">第 2 片 A4</text>
+              <text x="257" y="122" text-anchor="middle" font-size="11" fill="#334155">尾擋板 + 前托架</text>
+              <text x="257" y="139" text-anchor="middle" font-size="10.5" fill="#475569">選配：車尾垂直安定翼</text>
+              <text x="257" y="158" text-anchor="middle" font-size="10" font-weight="700" fill="#0d9488">僅用約 20% 面積</text>
+
+              <rect x="342" y="80" width="152" height="90" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/>
+              <text x="418" y="103" text-anchor="middle" font-size="12" font-weight="800" fill="#b45309">第 3 片 A4 (治具)</text>
+              <text x="418" y="122" text-anchor="middle" font-size="11" fill="#334155">當直尺 / 90°直角規</text>
+              <text x="418" y="139" text-anchor="middle" font-size="10.5" fill="#475569">剪 19.5cm 預檢卡尺</text>
+              <text x="418" y="158" text-anchor="middle" font-size="10" font-weight="700" fill="#b45309">不裝車・減重零負擔</text>
+
+              <!-- Mechanical parts -->
+              <text x="36" y="198" font-size="13" font-weight="800" fill="#0f172a">二、輪組與動力零件精算</text>
+
+              <!-- Item rows -->
+              <g font-size="11.5" fill="#1e293b">
+                <rect x="36" y="208" width="458" height="32" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+                <circle cx="54" cy="224" r="9" fill="#ef4444" opacity="0.85"/>
+                <circle cx="54" cy="224" r="3" fill="#fff"/>
+                <text x="72" y="228"><tspan font-weight="800">氣球托 × 4 (Ø4.3cm)</tspan>：當車輪。膠帶包平外緣缺口消震動，喇叭口朝外</text>
+
+                <rect x="36" y="246" width="458" height="32" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+                <line x1="44" y1="262" x2="64" y2="262" stroke="#0284c7" stroke-width="4" stroke-linecap="round"/>
+                <text x="72" y="266"><tspan font-weight="800">氣球桿 × 1 (42cm)</tspan>：挑最直段切 16.5cm × 2 雙軸（餘 9cm 備用）</text>
+
+                <rect x="36" y="284" width="458" height="32" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+                <rect x="44" y="296" width="20" height="8" rx="3" fill="#94a3b8"/>
+                <text x="72" y="304"><tspan font-weight="800">一般吸管 × 2</tspan>：各切 11.5cm 作輪軸套管，鉛筆撐圓切口去毛邊</text>
+
+                <rect x="36" y="322" width="458" height="32" rx="6" fill="#fff7ed" stroke="#fdba74"/>
+                <rect x="44" y="332" width="20" height="12" rx="3" fill="#ea580c"/>
+                <text x="72" y="342"><tspan font-weight="800" fill="#c2410c">粗可彎吸管 (主力)</tspan>：大口徑低管損直噴！細管留備用不混用</text>
+
+                <rect x="36" y="360" width="458" height="36" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+                <ellipse cx="54" cy="378" rx="9" ry="11" fill="#16a34a"/>
+                <text x="72" y="375"><tspan font-weight="800" fill="#15803d">10吋氣球 × 2 (必勝戰術)</tspan>：1號球試跑 60 分鐘；報到前換上</text>
+                <text x="72" y="390" font-size="11" fill="#166534">全新 2 號球（乳膠未疲乏，同 20cm 直徑多出 10~15% 噴氣壓力！）</text>
+              </g>
+
+              <!-- Right: Rule Redlines -->
+              <rect x="526" y="44" width="294" height="366" rx="12" fill="#fff5f5" stroke="#fca5a5" stroke-width="1.5"/>
+              <text x="544" y="68" font-size="13.5" font-weight="800" fill="#b91c1c">三、四大失格紅線（零容錯）</text>
+
+              <!-- Rule 1: 20cm frame -->
+              <rect x="542" y="80" width="262" height="72" rx="8" fill="#ffffff" stroke="#fecaca"/>
+              <circle cx="574" cy="116" r="24" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="4 2"/>
+              <circle cx="574" cy="116" r="20" fill="#fee2e2"/>
+              <text x="574" y="120" text-anchor="middle" font-size="10" font-weight="800" fill="#991b1b">≤20cm</text>
+              <text x="610" y="102" font-size="12" font-weight="800" fill="#0f172a">充氣上限 Ø 20 cm</text>
+              <text x="610" y="120" font-size="11" fill="#475569">每次測距前皆須通過圓框</text>
+              <text x="610" y="136" font-size="11" font-weight="700" fill="#2563eb">目標吹至 19.5~19.8 cm 塞滿！</text>
+
+              <!-- Rule 2: 90cm Track -->
+              <rect x="542" y="162" width="262" height="74" rx="8" fill="#ffffff" stroke="#fecaca"/>
+              <rect x="554" y="176" width="44" height="46" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+              <line x1="576" y1="220" x2="576" y2="178" stroke="#16a34a" stroke-width="2.5"/>
+              <line x1="576" y1="220" x2="604" y2="188" stroke="#dc2626" stroke-width="2" stroke-dasharray="3 2"/>
+              <text x="610" y="184" font-size="12" font-weight="800" fill="#0f172a">跑道寬 90 cm・出界 0 分</text>
+              <text x="610" y="201" font-size="11" fill="#475569">計分看起跑線到車頭「投影距離」</text>
+              <text x="610" y="218" font-size="11" font-weight="700" fill="#b91c1c">完全駛出跑道或翻覆＝無效</text>
+
+              <!-- Rule 3: 3D Body -->
+              <rect x="542" y="246" width="262" height="72" rx="8" fill="#ffffff" stroke="#fecaca"/>
+              <polygon points="554,296 576,266 598,296" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+              <text x="576" y="309" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">立體OK</text>
+              <text x="610" y="268" font-size="12" font-weight="800" fill="#0f172a">必須具備明確立體結構</text>
+              <text x="610" y="285" font-size="11" fill="#475569">禁止單片平面紙板當底盤</text>
+              <text x="610" y="302" font-size="11" font-weight="700" fill="#0d9488">本設計：破風鼻錐+V型槽身</text>
+
+              <!-- Rule 4: Check-in Lock -->
+              <rect x="542" y="328" width="262" height="70" rx="8" fill="#ffffff" stroke="#fecaca"/>
+              <text x="576" y="370" text-anchor="middle" font-size="22" font-weight="900" fill="#dc2626">60'</text>
+              <text x="610" y="350" font-size="12" font-weight="800" fill="#0f172a">60 分鐘截止・報到即鎖車</text>
+              <text x="610" y="367" font-size="11" fill="#475569">報到後不可回試跑區或改車</text>
+              <text x="610" y="384" font-size="11" font-weight="700" fill="#b91c1c">兩次測距之間僅可充氣裝球</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>立刻檢查材料瑕疵</strong>：確認氣球桿是否筆直、2 顆氣球有無破洞、一般吸管有無壓扁。規則允許非故意損壞每項更換 1 次，開場先驗貨。</li>
+            <li><strong>確認瓦楞紙板紋理</strong>：如果是瓦楞紙板，觀察邊緣波浪坑紋方向，將<strong>波浪貫通方向定為車身「前後方向」</strong>，側壁順著紋路折最筆直，底板縱向抗彎最強。</li>
+            <li><strong>善用「第 3 片 A4 紙板」當免費精密工具</strong>：現場沒有尺，第 3 片紙板保留完整直角邊當直尺，並剪出一個 <strong>19.5 cm 凹口檢驗規</strong>，試跑時每次都充到剛好 19.5 cm，確保決賽一次過 20 cm 圓框。</li>
+            <li><strong>鎖定 3 人並行分工</strong>：組員 A 負責車殼與前後托架；組員 B 負責零阻力輪軸改裝；組員 C 負責粗吸管氣密動力組與製作 19.5 cm 量測卡尺。</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">核心物理邏輯：為什麼這台車能跑最遠？</div>
+            氣球直徑被鎖在 20 cm，代表<strong>總輸入能量固定</strong>。要最大化距離只有三條路：① <strong>車重壓到 36g</strong> 讓起步速度衝高；② <strong>粗吸管直噴</strong>在 2 秒內高效率爆發完畢，讓大氣球趕快縮小消除降落傘般的巨大風阻，進入超長低阻滑行；③ <strong>18.6 cm 長軸距 + 零阻力輪軸</strong>，把動能全部轉化為 90 cm 跑道內的直線滑行距離。
+          </div>
+
+          <div class="callout warn">
+            <div class="callout-title">致命踩雷警告</div>
+            切勿為了「看起來很穩」把 2~3 片紙板疊在一起做厚重盒子！車重從 36g 變 72g，滑行距離會直接砍半以上。用「立體摺疊槽樑」取代「厚紙板疊加」才是航太級輕量化思維。
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <span style="font-size:12.5px; color:var(--ink-muted);">提示：可用鍵盤 ← / → 方向鍵切換步驟</span>
+        <button class="btn primary" onclick="goStep(1)">下一步：免尺 A4 展開畫線 →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 1 ==================== -->
+    <article class="step-section hidden" data-step="1">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 01</span>
+          <h2>免尺幾何對摺法：第 1 片 A4 主車身展開圖畫線與裁切</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-a">組員 A（車體手）</span>
+          <span class="tag time">03:00 - 09:00 (6 min)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 450" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                </marker>
+                <marker id="arrK" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <pattern id="wasteHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#fca5a5" stroke-width="2"/>
+                </pattern>
+              </defs>
+
+              <text x="20" y="24" font-size="14.5" font-weight="800" fill="#0f172a">第 1 片 A4 紙板（29.7 × 21.0 cm）1:1 比例展開圖・比例 1 cm = 20 px</text>
+
+              <!-- Main A4 Sheet: x from 120 to 714 (594px = 29.7cm), y from 58 to 400? Wait: 21cm * 16px = 336px, let's use 1cm = 18px: 29.7*18 = 534.6px, 21*18 = 378px? Too tall. Use 1cm = 16px: 29.7*16 = 475.2px, 21*16 = 336px! -->
+              <!-- Let's place A4 at x=140..615.2 (475.2px), y=62..398 (336px). Center Y = 230. -->
+              <!-- 5.25cm = 84px. So folds at y = 62+84 = 146, y = 230 (center), y = 314. -->
+              <!-- Longitudinal: Front x=140, Rear x=615.2.
+                   7.425cm = 118.8px => Front fold / Front Axle at x = 258.8.
+                   Rear 3.71cm = 59.4px => Rear Axle at x = 615.2 - 59.4 = 555.8.
+                   Wheelbase = 555.8 - 258.8 = 297px = 18.56cm! -->
+
+              <!-- Corrugation indicator -->
+              <g opacity="0.55">
+                <line x1="140" y1="48" x2="320" y2="48" stroke="#0d9488" stroke-width="2" marker-end="url(#arrK)"/>
+                <text x="140" y="42" font-size="11" font-weight="700" fill="#0f766e">瓦楞紋理方向（沿 29.7cm 長邊前後貫通）</text>
+              </g>
+
+              <!-- Base A4 outline -->
+              <rect x="140" y="62" width="475.2" height="336" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+
+              <!-- Waste cut-off triangles at nose (front x=140 to 258.8) -->
+              <!-- Left (top) waste: (140,62) -> (258.8,62) -> (188,146) -> (140,146) wait: we want tapered wing flap on top/bottom that folds inward to form nose cone! -->
+              <!-- Nose geometry:
+                   Center bottom tip: (140, 230) is pointed nose tip!
+                   Bottom plate tapers from (258.8, 146) to (140, 218) and (258.8, 314) to (140, 242) (truncated 1.5cm nose tip for easy taping).
+                   Wait: even cleaner & stronger for 5th/6th graders using scissors only!
+                   Keep straight fold lines at y=146 and y=314 from x=258.8 to 615.2!
+                   In front section (x=140 to 258.8):
+                   - Cut along y=146 from x=140 to x=258.8? NO, then side wings detach from front!
+                   - BETTER: Keep side wings attached to rear wings at x=258.8, and cut the BOTTOM front corners diagonally from (258.8, 146) to (140, 215) and (258.8, 314) to (140, 245)!
+                   - Wait: if you cut bottom plate diagonally, then you fold the two side-wing front triangles INWARD along (x=258.8) to meet at the nose tip (140, 230)!
+                   - LET'S CHECK THE MATH OF THAT FOLD!
+                     If side wing front edge stays attached at x=258.8 (y=62..146, height 5.25cm), and extends forward to x=140 (length 7.425cm),
+                     distance from (258.8, 146) to nose tip (140, 224) is sqrt(7.425^2 + 4.875^2) = 8.88cm!
+                     So if you fold along the diagonal from (258.8, 146) to (140, 224) — wait: you only need to cut straight along y=146 from x=140 to 258.8?
+                     Hold on! Let's verify exact paper-folding geometry so it 100% fits when kids fold it!
+                     Check Option A (Super clean, 100% geometrically exact, zero mismatch):
+                     - Bottom deck tapers from width 10.5cm at x=258.8 (y=146..314) down to width 2.5cm at front nose x=140 (y=210..250).
+                       Length of tapered diagonal edge = sqrt(7.425^2 + 4.0^2) = 8.43 cm!
+                     - How do the two side walls follow that tapered edge up to the nose?
+                       Just make a SINGLE straight relief cut from outer edge (258.8, 62) down to (258.8, 146) — NO! Instead, keep the side wall attached along the tapered nose edge!
+                       If you fold along the tapered diagonal line (258.8, 146) -> (140, 210), then the front flap is still attached to the bottom plate, and you ONLY cut a V-notch at x=258.8 from outer edge (258.8, 62) down to (258.8, 146) so the front nose wall can bend inward to meet the tapered edge!
+                       LET'S DOUBLE CHECK THAT!
+                       YES!! Imagine folding a paper boat/tray with a pointed nose:
+                       1. Bottom plate front corners are cut diagonally? No, the FOLD LINE itself runs diagonally from (258.8, 146) to (140, 210)!
+                       2. Outside that diagonal fold line, you leave a 4cm-wide wall strip (tapering smoothly to 1.5cm height at the very nose tip for aero wedge!), and make ONE V-cut at (258.8, 146) separating the rear straight side wall from the front angled nose wall!
+                       3. When you fold the rear walls up 78° and fold the front angled nose walls up 90°, they meet cleanly at the nose tip (with a 1cm overlap tab) AND meet at x=258.8 where a piece of tape locks them into a rock-solid 3D tapered nose cone!
+                       CHECK GEOMETRY:
+                       At x=258.8, the main side wall runs along y=146 (height 5.25cm).
+                       The front nose fold line angles inward by arctan(4.0 / 7.425) = 28.3°.
+                       So at the corner (258.8, 146), a 28.3° V-wedge opens up in the flat sheet — we simply cut that small V-notch out (or even simpler: make ONE single straight slit from (258.8, 62) to (258.8, 146) and let the front wall overlap INSIDE the rear side wall and tape them together!!).
+                       WAIT A SECOND!
+                       **ONE SINGLE STRAIGHT SLIT + OVERLAP TAB** IS EVEN STRONGER AND EASIER!
+                       Let's trace that!
+                       - At x=258.8 (1/4 fold line), cut straight from outer edge (258.8, 62) down to (258.8, 146) — just ONE 5.25cm straight scissor cut on left, ONE on right!
+                       - On the front nose section (x=140 to 258.8), draw two diagonal FOLD lines from (258.8, 146) to (140, 214) and (258.8, 314) to (140, 246).
+                       - Trim the outer excess front corners diagonally (parallel to those fold lines, leaving ~3.5cm wall height tapering to ~2.0cm at the nose tip so it's a sleek low-drag aero wedge!).
+                       - When folded upward, the two front angled walls naturally tuck neatly INSIDE the rear side walls (forming a double-layer reinforcement right above the front axle!!) and meet at the pointed nose tip where tape seals them shut!
+                       - ZERO gaps, ZERO tricky V-angle calculations, 100% scissor-only straight cuts, double-thick strength right at the front axle!
+                       THAT IS PURE ORIGAMI ENGINEERING GENIUS! -->
+
+              <!-- Shaded Waste Regions (Trimmed Front Corners) -->
+              <!-- Top-left waste: (140,62) -> (258.8,62) -> (258.8,94) -> (140,178) -->
+              <polygon points="140,62 258.8,62 258.8,88 140,176" fill="url(#wasteHatch)" stroke="#dc2626" stroke-width="1.5"/>
+              <text x="182" y="100" font-size="11" font-weight="800" fill="#dc2626">剪除廢料</text>
+
+              <!-- Bottom-left waste: (140,398) -> (258.8,398) -> (258.8,372) -> (140,284) -->
+              <polygon points="140,398 258.8,398 258.8,372 140,284" fill="url(#wasteHatch)" stroke="#dc2626" stroke-width="1.5"/>
+              <text x="182" y="366" font-size="11" font-weight="800" fill="#dc2626">剪除廢料</text>
+
+              <!-- Keep regions coloring -->
+              <!-- Center Bottom Deck -->
+              <polygon points="140,214 258.8,146 615.2,146 615.2,314 258.8,314 140,246" fill="#eff6ff" opacity="0.7"/>
+              <!-- Side Walls (Main) -->
+              <rect x="258.8" y="62" width="356.4" height="84" fill="#f0fdfa" opacity="0.75"/>
+              <rect x="258.8" y="314" width="356.4" height="84" fill="#f0fdfa" opacity="0.75"/>
+              <!-- Front Nose Side Flaps -->
+              <polygon points="140,176 258.8,88 258.8,146 140,214" fill="#fef3c7" opacity="0.7"/>
+              <polygon points="140,284 258.8,372 258.8,314 140,246" fill="#fef3c7" opacity="0.7"/>
+
+              <!-- Labels inside parts -->
+              <text x="435" y="108" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f766e">左側 V 型氣球護欄（高 5.25 cm）</text>
+              <text x="435" y="360" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f766e">右側 V 型氣球護欄（高 5.25 cm）</text>
+              <text x="410" y="226" text-anchor="middle" font-size="14" font-weight="800" fill="#1e3a8a">主底盤承重區（寬 10.5 cm）</text>
+              <text x="410" y="246" text-anchor="middle" font-size="11" fill="#475569">中線對摺線（供對齊氣球與噴嘴用・不對折起來）</text>
+              <text x="206" y="156" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309" transform="rotate(-30 206 156)">鼻錐左折翼</text>
+              <text x="206" y="312" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309" transform="rotate(30 206 312)">鼻錐右折翼</text>
+              <text x="195" y="234" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">破風鼻底</text>
+
+              <!-- FOLD LINES (Blue Dashed) -->
+              <!-- Main horizontal 1/4 & 3/4 folds -->
+              <line x1="258.8" y1="146" x2="615.2" y2="146" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="7 4"/>
+              <line x1="258.8" y1="314" x2="615.2" y2="314" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="7 4"/>
+              <!-- Center reference line (light green dashed) -->
+              <line x1="140" y1="230" x2="615.2" y2="230" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="10 4 2 4"/>
+              <!-- Front diagonal nose folds -->
+              <line x1="258.8" y1="146" x2="140" y2="214" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <line x1="258.8" y1="314" x2="140" y2="246" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"/>
+
+              <!-- AXLE REFERENCE LINES (Orange Dash-Dot) -->
+              <line x1="258.8" y1="146" x2="258.8" y2="314" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="4 3"/>
+              <line x1="555.8" y1="146" x2="555.8" y2="314" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="4 3"/>
+              <rect x="234" y="160" width="50" height="20" rx="4" fill="#fff7ed" stroke="#ea580c"/>
+              <text x="259" y="174" text-anchor="middle" font-size="10.5" font-weight="800" fill="#c2410c">前輪軸線</text>
+              <rect x="531" y="160" width="50" height="20" rx="4" fill="#fff7ed" stroke="#ea580c"/>
+              <text x="556" y="174" text-anchor="middle" font-size="10.5" font-weight="800" fill="#c2410c">後輪軸線</text>
+
+              <!-- CUT LINES (Red Solid) -->
+              <!-- Straight slits at x=258.8 -->
+              <line x1="258.8" y1="88" x2="258.8" y2="146" stroke="#dc2626" stroke-width="3.2"/>
+              <line x1="258.8" y1="314" x2="258.8" y2="372" stroke="#dc2626" stroke-width="3.2"/>
+              <!-- Outer diagonal cuts -->
+              <line x1="140" y1="176" x2="258.8" y2="88" stroke="#dc2626" stroke-width="3"/>
+              <line x1="140" y1="284" x2="258.8" y2="372" stroke="#dc2626" stroke-width="3"/>
+              <!-- Scissor icons / callouts -->
+              <circle cx="258.8" cy="116" r="10" fill="#dc2626"/>
+              <text x="258.8" y="120" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">剪</text>
+              <circle cx="258.8" cy="344" r="10" fill="#dc2626"/>
+              <text x="258.8" y="348" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">剪</text>
+
+              <!-- DIMENSION ANNOTATIONS -->
+              <!-- Right side vertical dimensions -->
+              <g font-size="11.5" font-family="monospace" font-weight="700" fill="#334155">
+                <line x1="632" y1="62" x2="632" y2="146" stroke="#475569" stroke-width="1.2" marker-start="url(#arrK)" marker-end="url(#arrK)"/>
+                <text x="640" y="108">5.25 cm (1/4)</text>
+
+                <line x1="632" y1="146" x2="632" y2="314" stroke="#2563eb" stroke-width="1.5" marker-start="url(#arrB)" marker-end="url(#arrB)"/>
+                <text x="640" y="234" fill="#1d4ed8">10.50 cm (2/4)</text>
+
+                <line x1="632" y1="314" x2="632" y2="398" stroke="#475569" stroke-width="1.2" marker-start="url(#arrK)" marker-end="url(#arrK)"/>
+                <text x="640" y="360">5.25 cm (1/4)</text>
+
+                <line x1="742" y1="62" x2="742" y2="398" stroke="#0f172a" stroke-width="1.5" marker-start="url(#arrK)" marker-end="url(#arrK)"/>
+                <text x="750" y="234" fill="#0f172a">A4 寬 21.0</text>
+              </g>
+
+              <!-- Bottom horizontal dimensions -->
+              <g font-size="11.5" font-family="monospace" font-weight="700" fill="#334155">
+                <line x1="140" y1="416" x2="258.8" y2="416" stroke="#475569" stroke-width="1.2" marker-start="url(#arrK)" marker-end="url(#arrK)"/>
+                <text x="199" y="432" text-anchor="middle">7.4 cm (1/4長)</text>
+
+                <line x1="258.8" y1="416" x2="555.8" y2="416" stroke="#ea580c" stroke-width="1.8" marker-start="url(#arrK)" marker-end="url(#arrK)"/>
+                <text x="407" y="432" text-anchor="middle" fill="#c2410c">超長軸距 18.6 cm</text>
+
+                <line x1="555.8" y1="416" x2="615.2" y2="416" stroke="#475569" stroke-width="1.2" marker-start="url(#arrK)" marker-end="url(#arrK)"/>
+                <text x="586" y="432" text-anchor="middle">3.7 (1/8)</text>
+              </g>
+
+              <!-- Left tip width callout -->
+              <text x="128" y="216" text-anchor="end" font-size="10.5" font-weight="700" fill="#1d4ed8">鼻頭寬</text>
+              <text x="128" y="232" text-anchor="end" font-size="11" font-family="monospace" font-weight="800" fill="#1d4ed8">2.0 cm</text>
+              <line x1="133" y1="214" x2="133" y2="246" stroke="#2563eb" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="legend-bar">
+            <span class="legend-item"><span class="swatch cut"></span>紅實線：剪刀剪開</span>
+            <span class="legend-item"><span class="swatch fold"></span>藍虛線：壓線向上折</span>
+            <span class="legend-item"><span class="swatch flow"></span>橘線：底面輪軸對齊線</span>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>免尺 4 等分定寬（橫向 21 cm）</strong>：先把紙板沿長邊輕輕對摺捏出中點記號（10.5 cm），再將上下兩邊分別對準中點記號輕壓，即可得到精準的 <strong>5.25 / 10.5 / 5.25 cm</strong> 三條平行線！用第 3 片紙板邊緣當直尺，以鉛筆畫出藍虛線。</li>
+            <li><strong>免尺定前後軸線（縱向 29.7 cm）</strong>：將短邊對摺標出 1/2 中點，再將前端折到中點得 <strong>1/4 線（距車頭 7.4 cm，前輪軸線）</strong>；將後端折到 1/4 線再折半得 <strong>1/8 線（距車尾 3.7 cm，後輪軸線）</strong>。</li>
+            <li><strong>畫出鼻錐斜線</strong>：在車頭最前端中線上下各留 1 cm（共 2 cm 鼻頭寬），用第 3 片紙板當直尺連回「前輪軸線與側壁摺線交點」，畫出兩條斜向藍虛線；再往外側平行移約 3.5 cm（車頭端收成 2 cm）畫紅剪線。</li>
+            <li><strong>剪刀 4 刀完成裁切</strong>：先剪掉前後對稱的兩塊斜角廢料，再沿「前輪軸線」從外側往內剪兩道 <strong>5.25 cm 直切口</strong>，剛好停在藍虛線交點（絕不剪過頭！）。</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼不用尺反而更精準？</div>
+            對摺法是幾何自對稱（Self-Symmetry）操作，左右寬度與前後輪軸平行度天然就是 100% 鏡像對稱，誤差遠小於小學生手拿直尺讀刻度畫線！
+          </div>
+
+          <div class="callout tip">
+            <div class="callout-title">壓摺痕不破紙小秘訣</div>
+            正式折起前，用第 3 片紙板壓住藍虛線，拿<strong>閉合的剪刀背或鈍鉛筆頭</strong>沿線用力劃 2 次壓出凹溝，折起來就會像工業雷射切割般筆直銳利！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(0)">← 上一步</button>
+        <button class="btn primary" onclick="goStep(2)">下一步：立體鼻錐與搖籃 →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 2 ==================== -->
+    <article class="step-section hidden" data-step="2">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 02</span>
+          <h2>立體破風鼻錐 & V 型氣球搖籃摺疊成型</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-a">組員 A（車體手）</span>
+          <span class="tag time">09:00 - 14:00 (5 min)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <text x="20" y="26" font-size="14.5" font-weight="800" fill="#0f172a">3D 立體成型透視圖（左）與 20 cm 氣球橫斷面幾何驗證（右）</text>
+
+              <!-- LEFT: Isometric 3D Car Body -->
+              <rect x="20" y="42" width="470" height="368" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="36" y="66" font-size="12.5" font-weight="800" fill="#2563eb">立體結構：封閉三角破風鼻錐 ＋ 外張 78° V 型槽身</text>
+
+              <!-- Isometric projection of Aero-Wedge body -->
+              <!-- Coordinates hand-crafted for crisp 3D look:
+                   Nose tip front bottom: (82, 265)
+                   Front axle left bottom: (172, 198), right bottom: (230, 272)
+                   Rear left bottom: (375, 118), right bottom: (433, 192)
+                   Side walls flare out slightly upward!
+                   Rear left top: (356, 68), Rear right top: (458, 146)
+                   Front-axle left top: (154, 148), Front-axle right top: (252, 224)
+                   Nose front left top: (80, 232), right top: (92, 240)
+              -->
+              <!-- Back-left outer wall (interior visible) -->
+              <polygon points="172,198 375,118 356,68 154,148" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/>
+              <!-- Floor deck -->
+              <polygon points="82,265 172,198 375,118 433,192 230,272 92,272" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+              <!-- Center alignment line on floor -->
+              <line x1="87" y1="268" x2="404" y2="155" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 4"/>
+              <!-- Front-left nose wing (tucked inside!) -->
+              <polygon points="82,265 172,198 164,158 80,235" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+              <!-- Front-right nose wing (tucked inside rear-right wall) -->
+              <polygon points="92,272 230,272 246,232 94,242" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+              <!-- Front-right outer main wall -->
+              <polygon points="230,272 433,192 458,146 252,224" fill="#99f6e4" stroke="#0d9488" stroke-width="2" opacity="0.92"/>
+
+              <!-- Tape reinforcement bands -->
+              <!-- Nose tip seal tape -->
+              <polygon points="75,232 98,238 96,274 78,268" fill="#fbbf24" opacity="0.65" stroke="#d97706" stroke-width="1.2"/>
+              <!-- Overlap joint tape on right -->
+              <polygon points="228,230 258,219 252,254 222,265" fill="#fbbf24" opacity="0.65" stroke="#d97706" stroke-width="1.2"/>
+              <!-- Overlap joint tape on left -->
+              <polygon points="150,152 178,141 182,174 156,185" fill="#fbbf24" opacity="0.65" stroke="#d97706" stroke-width="1.2"/>
+
+              <!-- Callout arrows on 3D view -->
+              <g font-size="11.5" font-weight="700" fill="#0f172a">
+                <line x1="85" y1="280" x2="85" y2="322" stroke="#d97706" stroke-width="1.5"/>
+                <rect x="34" y="322" width="152" height="44" rx="7" fill="#fffbeb" stroke="#f59e0b"/>
+                <text x="110" y="340" text-anchor="middle" fill="#b45309">① 鼻錐尖端膠帶封死</text>
+                <text x="110" y="356" text-anchor="middle" font-size="10.5" fill="#78350f">破風低阻＋防撞變形</text>
+
+                <line x1="242" y1="262" x2="270" y2="322" stroke="#0d9488" stroke-width="1.5"/>
+                <rect x="208" y="322" width="184" height="44" rx="7" fill="#f0fdfa" stroke="#0d9488"/>
+                <text x="300" y="340" text-anchor="middle" fill="#0f766e">② 鼻翼塞入側壁「內側」重疊</text>
+                <text x="300" y="356" text-anchor="middle" font-size="10.5" fill="#115e59">前軸上方雙層補強・抗扭爆表</text>
+
+                <line x1="365" y1="100" x2="290" y2="95" stroke="#2563eb" stroke-width="1.5"/>
+                <rect x="135" y="76" width="160" height="38" rx="7" fill="#eff6ff" stroke="#2563eb"/>
+                <text x="215" y="93" text-anchor="middle" fill="#1d4ed8">③ 側壁外張 78° 搖籃</text>
+                <text x="215" y="108" text-anchor="middle" font-size="10.5" fill="#1e40af">緊夾氣球・杜絕左右歪倒</text>
+              </g>
+
+              <!-- RIGHT: Cross-section Geometry Verification -->
+              <rect x="506" y="42" width="314" height="368" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+              <text x="522" y="66" font-size="12.5" font-weight="800" fill="#0f172a">正視斷面圖：Ø20cm 氣球與粗管淨空</text>
+
+              <!-- Scale: 1cm = 10px, Center X = 663, Floor Y = 330 -->
+              <!-- Balloon: radius = 10cm = 100px! Wait: bottom deck width 10.5cm = 105px (x=610.5 to 715.5)
+                   Side walls: length 5.25cm = 52.5px at 78 deg from horizontal => dx = 52.5*cos78 = 10.9px, dy = 52.5*sin78 = 51.3px
+                   Wall tops at (599.6, 278.7) and (726.4, 278.7) => Opening width = 126.8px (~12.7~13.2cm).
+                   Balloon center Y: touches rim at x=599.6 (dx=63.4px from center) => dy = sqrt(100^2 - 63.4^2) = 77.3px above rim => Yc = 278.7 - 77.3 = 201.4!
+                   Balloon lowest point = 201.4 + 100 = 301.4 => Clearance to floor (330) = 28.6px = 2.86cm!! -->
+
+              <!-- Balloon Circle -->
+              <circle cx="663" cy="201" r="100" fill="#fee2e2" fill-opacity="0.45" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <text x="663" y="176" text-anchor="middle" font-size="13" font-weight="800" fill="#b91c1c">充飽氣球 Ø 20 cm</text>
+              <text x="663" y="196" text-anchor="middle" font-size="11" fill="#7f1d1d">自動置中於雙側壁 V 槽</text>
+              <line x1="563" y1="201" x2="763" y2="201" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3"/>
+
+              <!-- Car U-Channel Cross Section -->
+              <polyline points="598,278 610.5,330 715.5,330 728,278" fill="none" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>
+              <polygon points="598,278 610.5,330 715.5,330 728,278" fill="#dbeafe" opacity="0.35"/>
+
+              <!-- Contact cradle highlights -->
+              <circle cx="598" cy="278" r="5" fill="#16a34a"/>
+              <circle cx="728" cy="278" r="5" fill="#16a34a"/>
+              <text x="588" y="272" text-anchor="end" font-size="10.5" font-weight="800" fill="#15803d">雙點限位</text>
+
+              <!-- Coarse straw cross-section in clearance gap! -->
+              <circle cx="663" cy="316" r="6" fill="#ea580c" stroke="#9a3412" stroke-width="1.5"/>
+              <circle cx="663" cy="316" r="3.5" fill="#fff"/>
+              <text x="735" y="319" font-size="10.5" font-weight="800" fill="#c2410c">粗吸管通道</text>
+              <line x1="670" y1="316" x2="732" y2="316" stroke="#ea580c" stroke-width="1.2"/>
+
+              <!-- Clearance bracket -->
+              <line x1="663" y1="301" x2="663" y2="330" stroke="#2563eb" stroke-width="2"/>
+              <text x="598" y="316" text-anchor="end" font-size="10.5" font-weight="700" fill="#1d4ed8">淨空 ~2.5cm</text>
+
+              <!-- Floor width & angle dimensions -->
+              <text x="663" y="352" text-anchor="middle" font-size="11.5" font-family="monospace" font-weight="800" fill="#0f172a">底寬 10.5 cm</text>
+              <text x="742" y="294" font-size="11" font-family="monospace" font-weight="700" fill="#0f766e">外張 78°</text>
+
+              <!-- Ground reference & wheels hint -->
+              <line x1="530" y1="382" x2="796" y2="382" stroke="#64748b" stroke-width="2"/>
+              <rect x="576" y="338" width="12" height="43" rx="3" fill="#ef4444" opacity="0.8"/>
+              <rect x="738" y="338" width="12" height="43" rx="3" fill="#ef4444" opacity="0.8"/>
+              <line x1="588" y1="360" x2="738" y2="360" stroke="#0284c7" stroke-width="3"/>
+              <text x="663" y="399" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">超低重心＋寬輪距 14.0 cm・過彎/急衝絕對不翻車</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>折起主側壁</strong>：將中後段左右兩片 5.25 cm 側翼沿藍虛線向上折起，保持微向外張 <strong>75°~80°</strong>（不用強迫折死成 90°，下一步的尾擋板會幫你鎖死精準角度）。</li>
+            <li><strong>折合破風鼻錐</strong>：將車頭左右兩片斜鼻翼向上折起，把鼻翼尾端<strong>塞進主側壁「內側」</strong>重疊約 1.5~2 cm。</li>
+            <li><strong>三點膠帶鎖死前段</strong>：① 先把最前端 2 cm 鼻頭左右拉攏，用膠帶緊密包覆封死；② 再將左右「鼻翼與主側壁重疊處」內外各貼一條膠帶壓緊。</li>
+            <li><strong>檢查底盤平整度（關鍵！）</strong>：把成型車殼放到平整桌面上，四個角落必須完全貼平桌面不翹腳。若有輕微扭曲，稍微反方向輕扭並調整鼻錐膠帶鬆緊。</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼要做成「外張 78° V 型槽」？</div>
+            氣球直徑 20 cm，如果車頂是平的，充氣後氣球一定會往左或往右滾倒，重心一偏車就畫弧線衝出 90 cm 跑道！78° V 型槽讓氣球自動卡在幾何對稱正中央，而且洩氣變小時會乖乖留在槽內，<strong>永遠不會掉出車外卡住後輪煞車</strong>。
+          </div>
+
+          <div class="callout warn">
+            <div class="callout-title">合規加分亮點</div>
+            這個一體摺疊「封閉三角鼻錐＋V 型開放式槽身」比單純折一個長方體盒子更輕、抗扭性更強、空氣阻力更低，而且造型神似 F1 / 勒芒原型車，可同時角逐<strong>距離冠軍與最佳創意設計獎</strong>！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(1)">← 上一步</button>
+        <button class="btn primary" onclick="goStep(3)">下一步：前後噴管定位架 →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 3 ==================== -->
+    <article class="step-section hidden" data-step="3">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 03</span>
+          <h2>尾端噴管定位擋板 & 中前部托架（「兩點定一線」強制置中）</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-a">組員 A（車體手）</span>
+          <span class="tag time">14:00 - 19:00 (5 min)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <text x="20" y="26" font-size="14.5" font-weight="800" fill="#0f172a">從第 2 片 A4 紙板裁切 2 個關鍵支架（鎖定車身剛性＋強制噴嘴絕對水平置中）</text>
+
+              <!-- LEFT: Two Cutout Parts -->
+              <rect x="20" y="42" width="376" height="368" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+              <text x="36" y="66" font-size="12.5" font-weight="800" fill="#0d9488">零件 A：車尾梯形定位擋板（黏在車尾最末端）</text>
+
+              <!-- Part A: Trapezoid with U-notch and fold tabs -->
+              <!-- Scale 1cm = 18px. Bottom width 10.5cm = 189px (x=114..303), Height 5.0cm = 90px (y=96..186).
+                   Top width 13.0cm = 234px (x=91.5..325.5).
+                   U-notch center x=208.5, width 1.1cm=20px (x=198.5..218.5), depth 3.2cm=58px (y=96..154), bottom of notch is 1.8cm above floor! -->
+              <!-- Fold tabs (bottom + left + right) -->
+              <rect x="114" y="186" width="189" height="22" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+              <polygon points="91.5,96 71,102 93,186 114,186" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+              <polygon points="325.5,96 346,102 324,186 303,186" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+
+              <!-- Main trapezoid with U-slot cutout -->
+              <path d="M 91.5 96 L 198.5 96 L 198.5 154 A 10 10 0 0 0 218.5 154 L 218.5 96 L 325.5 96 L 303 186 L 114 186 Z"
+                    fill="#f0fdfa" stroke="#0d9488" stroke-width="2.5"/>
+              <!-- Fold lines for tabs -->
+              <line x1="114" y1="186" x2="303" y2="186" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>
+              <line x1="91.5" y1="96" x2="114" y2="186" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>
+              <line x1="325.5" y1="96" x2="303" y2="186" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>
+
+              <!-- Dimensions Part A -->
+              <text x="208.5" y="88" text-anchor="middle" font-size="11" font-family="monospace" font-weight="800" fill="#dc2626">U槽寬 1.0cm (卡緊粗管)</text>
+              <text x="208.5" y="176" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f766e">槽底距底板 1.8 cm</text>
+              <text x="208.5" y="201" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">下折耳 1.2cm（黏底板）</text>
+              <text x="348" y="146" font-size="10.5" font-weight="700" fill="#b45309">左右折耳</text>
+              <text x="348" y="160" font-size="10.5" font-weight="700" fill="#b45309">鎖定側壁</text>
+              <text x="64" y="148" text-anchor="end" font-size="10.5" font-family="monospace" font-weight="700" fill="#334155">高5.0</text>
+              <text x="208.5" y="224" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#334155">底寬 10.5 cm ｜ 頂寬 13.0 cm</text>
+
+              <!-- Part B: Mid-Front Support -->
+              <line x1="36" y1="240" x2="380" y2="240" stroke="#e2e8f0" stroke-width="1.5"/>
+              <text x="36" y="264" font-size="12.5" font-weight="800" fill="#2563eb">零件 B：中前部 U 型托架（黏在車身正中央附近）</text>
+
+              <rect x="114" y="346" width="189" height="22" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+              <path d="M 105 288 L 198.5 288 L 198.5 316 A 10 10 0 0 0 218.5 316 L 218.5 288 L 312 288 L 303 346 L 114 346 Z"
+                    fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+              <line x1="114" y1="346" x2="303" y2="346" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>
+
+              <text x="208.5" y="338" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">槽底一樣距底板 1.8 cm（等高！）</text>
+              <text x="208.5" y="361" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">下折耳 1.2cm（貼齊底盤中線）</text>
+              <text x="96" y="320" text-anchor="end" font-size="10.5" font-family="monospace" font-weight="700" fill="#334155">高3.2</text>
+              <text x="208.5" y="388" text-anchor="middle" font-size="11" fill="#475569">（剪下後先對摺確認 U 槽開在正中線！）</text>
+
+              <!-- RIGHT: Assembly View -->
+              <rect x="412" y="42" width="408" height="368" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="428" y="66" font-size="12.5" font-weight="800" fill="#0f172a">裝車示意圖：「兩點定一線」零偏心推進軸</text>
+
+              <!-- Side-Top Perspective of Rear Channel with Part A and B -->
+              <!-- Floor -->
+              <polygon points="444,274 756,174 800,224 488,324" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+              <!-- Back wall -->
+              <polygon points="444,274 756,174 744,122 432,222" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.8" opacity="0.8"/>
+
+              <!-- Part B installed (mid) -->
+              <polygon points="560,237 604,287 608,244 556,194" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+              <rect x="577" y="216" width="12" height="24" rx="4" fill="#f8fafc" stroke="#2563eb" stroke-width="1.5"/>
+
+              <!-- Part A installed (rear) -->
+              <polygon points="756,174 800,224 812,172 744,122" fill="#99f6e4" stroke="#0f766e" stroke-width="2.2"/>
+              <rect x="772" y="144" width="12" height="32" rx="4" fill="#f8fafc" stroke="#0f766e" stroke-width="1.5"/>
+
+              <!-- Laser Axis & Coarse Straw -->
+              <line x1="518" y1="249" x2="812" y2="155" stroke="#ea580c" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+              <line x1="505" y1="253" x2="818" y2="153" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+              <!-- Front wall translucent -->
+              <polygon points="488,324 800,224 812,172 500,272" fill="#99f6e4" stroke="#0d9488" stroke-width="1.8" opacity="0.45"/>
+
+              <!-- Annotations -->
+              <g font-size="11.5" font-weight="700">
+                <rect x="434" y="92" width="165" height="46" rx="8" fill="#eff6ff" stroke="#2563eb"/>
+                <text x="516" y="111" text-anchor="middle" fill="#1d4ed8">中前托架 (距尾約 13cm)</text>
+                <text x="516" y="128" text-anchor="middle" font-size="10.5" fill="#475569">托住吸管彎頭後方直段</text>
+                <line x1="540" y1="138" x2="578" y2="212" stroke="#2563eb" stroke-width="1.5"/>
+
+                <rect x="615" y="276" width="188" height="58" rx="8" fill="#fff7ed" stroke="#ea580c"/>
+                <text x="709" y="295" text-anchor="middle" fill="#c2410c">兩槽等高 1.8 cm ＆ 雙置中</text>
+                <text x="709" y="311" text-anchor="middle" font-size="10.5" fill="#7c2d12">強制粗吸管 0° 水平正後方噴氣</text>
+                <text x="709" y="326" text-anchor="middle" font-size="10.5" fill="#7c2d12">推力 100% 轉成前進動能！</text>
+
+                <rect x="434" y="346" width="368" height="48" rx="8" fill="#f0fdf4" stroke="#16a34a"/>
+                <text x="618" y="365" text-anchor="middle" fill="#15803d">一箭三鵰：尾擋板同時充當「結構橫樑」</text>
+                <text x="618" y="382" text-anchor="middle" font-size="11" fill="#166534">鎖死左右側壁 78° 外張角，車身剛性暴增且不會被氣球撐開變形</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>先折半再剪 U 型槽（保證絕對置中）</strong>：從第 2 片紙板裁出零件 A（尾擋板）與零件 B（中前托架）後，先沿左右中心線輕折對齊，確認中心點，再剪寬約 <strong>1.0 cm</strong>（剛好微緊卡住粗吸管）的 U 型槽。</li>
+            <li><strong>確認兩槽等高（1.8 cm）</strong>：把零件 A 與零件 B 疊在一起比對，確保兩個 U 型槽的底部距離底線完全一樣高（約 1.8 cm），這樣粗吸管放進去自然就是<strong>絕對 0° 水平</strong>！</li>
+            <li><strong>黏上車尾梯形擋板（零件 A）</strong>：把下折耳與左右折耳往前折 90°，塞入車尾最末端，用膠帶與底板、左右側壁牢牢黏死。這會瞬間把整個車尾鎖成超硬的梯形箱樑！</li>
+            <li><strong>黏上中前部托架（零件 B）</strong>：放在距離車尾約 <strong>12~13 cm</strong> 處（對準底盤綠色中線），下折耳用膠帶壓緊黏在底板上。</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼「兩點定一線」是走直線的關鍵？</div>
+            如果只用一塊膠帶把吸管黏在車身上，打氣或壓住噴口放手時，吸管很容易歪 2°~3°。用前後相距 12 cm 的兩個 U 型槽卡住吸管，就算反覆充氣 20 次，噴氣方向依然紋絲不動！
+          </div>
+
+          <div class="callout tip">
+            <div class="callout-title">選配神招：車尾垂直安定翼</div>
+            如果在 60 分鐘試跑時發現高速衝刺車尾會輕微左右擺動，直接用第 2 片剩餘紙板在車尾兩側往後多延展 4 cm 的小垂直翼片（像戰鬥機雙垂尾），空氣動力會自動把車尾拉直！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(2)">← 上一步</button>
+        <button class="btn primary" onclick="goStep(4)">下一步：零阻力輪組改裝 →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 4 ==================== -->
+    <article class="step-section hidden" data-step="4">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 04</span>
+          <h2>零阻力輪組四大改裝黑科技（讓輪子空轉 3 秒以上！）</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-b">組員 B（底盤輪軸手）</span>
+          <span class="tag time">03:00 - 15:00 (與A同步進行)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <text x="20" y="26" font-size="14.5" font-weight="800" fill="#0f172a">微距工程放大圖：消除 80% 滾動與軸承阻力的四道關鍵工序</text>
+
+              <!-- 4 Quadrants -->
+              <!-- Q1: Wheel Rim Smoothing -->
+              <rect x="20" y="42" width="392" height="178" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+              <text x="34" y="64" font-size="12.5" font-weight="800" fill="#dc2626">① 氣球托外緣「無縫膠帶包邊」（消滅缺口跳動）</text>
+
+              <!-- Before wheel (notched) -->
+              <circle cx="96" cy="134" r="44" fill="none" stroke="#ef4444" stroke-width="5" stroke-dasharray="58 10 58 10"/>
+              <circle cx="96" cy="134" r="10" fill="#fee2e2" stroke="#ef4444" stroke-width="2"/>
+              <line x1="96" y1="90" x2="96" y2="178" stroke="#fca5a5" stroke-width="1.2"/>
+              <text x="96" y="200" text-anchor="middle" font-size="11" font-weight="700" fill="#b91c1c">原裝有卡球缺口→每圈喀答跳</text>
+              <circle cx="139" cy="126" r="7" fill="none" stroke="#dc2626" stroke-width="2"/>
+
+              <!-- Arrow -->
+              <text x="172" y="140" font-size="22" font-weight="900" fill="#2563eb">➔</text>
+
+              <!-- After wheel (taped smooth) -->
+              <circle cx="248" cy="134" r="44" fill="none" stroke="#ef4444" stroke-width="4" stroke-dasharray="58 10 58 10"/>
+              <circle cx="248" cy="134" r="47" fill="none" stroke="#f59e0b" stroke-width="4.5" opacity="0.88"/>
+              <circle cx="248" cy="134" r="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+              <text x="248" y="200" text-anchor="middle" font-size="11" font-weight="800" fill="#15803d">膠帶緊包 1 圈拉平→絲滑正圓</text>
+              <text x="310" y="114" font-size="10.5" fill="#475569">• 4輪都只包 1 圈</text>
+              <text x="310" y="131" font-size="10.5" fill="#475569">• 確保直徑一致</text>
+              <text x="310" y="148" font-size="10.5" fill="#475569">• 接頭順貼不起皺</text>
+              <text x="310" y="165" font-size="10.5" font-weight="700" fill="#d97706">• 消除震動耗能！</text>
+
+              <!-- Q2: Straw Deburring -->
+              <rect x="428" y="42" width="392" height="178" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+              <text x="442" y="64" font-size="12.5" font-weight="800" fill="#2563eb">② 吸管切口「鉛筆擴圓去毛邊」（防煞車卡軸）</text>
+
+              <!-- Pinched straw end -->
+              <ellipse cx="486" cy="134" rx="14" ry="26" fill="#fee2e2" stroke="#dc2626" stroke-width="3"/>
+              <text x="486" y="178" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b91c1c">剪刀壓扁內翻</text>
+              <text x="486" y="193" text-anchor="middle" font-size="10" fill="#7f1d1d">像煞車片死咬輪軸</text>
+
+              <text x="530" y="140" font-size="22" font-weight="900" fill="#2563eb">➔</text>
+
+              <!-- Pencil expanding straw -->
+              <rect x="582" y="118" width="96" height="32" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+              <ellipse cx="582" cy="134" rx="7" ry="16" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+              <!-- Pencil tip -->
+              <polygon points="562,126 588,134 562,142" fill="#fde68a" stroke="#92400e" stroke-width="1.5"/>
+              <polygon points="579,131 588,134 579,137" fill="#1e293b"/>
+              <rect x="542" y="126" width="20" height="16" fill="#f59e0b" stroke="#92400e" stroke-width="1.5"/>
+
+              <text x="692" y="116" font-size="10.5" font-weight="700" fill="#0f172a">吸管切長：11.5 cm</text>
+              <text x="692" y="133" font-size="10.5" fill="#475569">兩端都用鉛筆尖</text>
+              <text x="692" y="149" font-size="10.5" fill="#475569">旋轉撐回完美正圓</text>
+              <text x="692" y="166" font-size="10.5" font-weight="700" fill="#15803d">切口完全無毛邊！</text>
+
+              <!-- Q3: Graphite Dry Lube -->
+              <rect x="20" y="234" width="392" height="176" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+              <text x="34" y="256" font-size="12.5" font-weight="800" fill="#0f172a">③ 合法固體潤滑：「自備鉛筆石墨塗層」</text>
+
+              <!-- Axle rod being coated -->
+              <rect x="44" y="302" width="240" height="12" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+              <rect x="86" y="302" width="156" height="12" fill="#334155" opacity="0.72"/>
+              <text x="164" y="294" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1e293b">轉動區反覆塗上一層均勻石墨粉</text>
+              <!-- Pencil drawing on axle -->
+              <g transform="translate(170,262) rotate(32)">
+                <rect x="0" y="0" width="44" height="11" fill="#eab308" stroke="#854d0e" stroke-width="1.3"/>
+                <polygon points="0,0 -14,5.5 0,11" fill="#fde68a" stroke="#854d0e" stroke-width="1.3"/>
+                <polygon points="-9,3.5 -14,5.5 -9,7.5" fill="#0f172a"/>
+              </g>
+
+              <text x="44" y="338" font-size="11" font-weight="700" fill="#0f172a">氣球桿切長：16.5 cm × 2 支（先滾桌面挑最直段！）</text>
+              <rect x="44" y="350" width="346" height="44" rx="8" fill="#f0fdf4" stroke="#86efac"/>
+              <text x="56" y="368" font-size="11" font-weight="800" fill="#15803d">動摩擦係數 μ：0.22 (乾塑膠) ➔ 0.10 (石墨層)</text>
+              <text x="56" y="384" font-size="10.5" fill="#166534">使用規則明文允許自備之鉛筆，軸承阻力直接腰斬！</text>
+
+              <!-- Q4: Axial Play Cross-Section -->
+              <rect x="428" y="234" width="392" height="176" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+              <text x="442" y="256" font-size="12.5" font-weight="800" fill="#0d9488">④ 端面防煞車：保留 1.5 mm 軸向微間隙（喇叭朝外）</text>
+
+              <!-- Detailed cross section of wheel + straw + axle -->
+              <!-- Straw tube -->
+              <rect x="526" y="302" width="196" height="26" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+              <text x="624" y="319" text-anchor="middle" font-size="11" font-weight="800" fill="#334155">一般吸管套管 (11.5 cm)</text>
+              <!-- Axle rod inside -->
+              <rect x="470" y="310" width="308" height="10" rx="3" fill="#0284c7"/>
+              <!-- Left balloon cup wheel (horn facing OUT/LEFT) -->
+              <path d="M 514 307 L 482 307 L 456 276 L 452 276 L 452 354 L 456 354 L 482 323 L 514 323 Z" fill="#ef4444" opacity="0.88" stroke="#991b1b" stroke-width="1.5"/>
+              <!-- Right balloon cup wheel (horn facing OUT/RIGHT) -->
+              <path d="M 734 307 L 766 307 L 792 276 L 796 276 L 796 354 L 792 354 L 766 323 L 734 323 Z" fill="#ef4444" opacity="0.88" stroke="#991b1b" stroke-width="1.5"/>
+
+              <!-- Gap Highlights -->
+              <rect x="514" y="294" width="12" height="42" fill="#fef08a" opacity="0.7" stroke="#ca8a04" stroke-dasharray="2 2"/>
+              <rect x="722" y="294" width="12" height="42" fill="#fef08a" opacity="0.7" stroke="#ca8a04" stroke-dasharray="2 2"/>
+              <text x="520" y="286" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b45309">1.5mm間隙</text>
+              <text x="728" y="286" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b45309">1.5mm間隙</text>
+
+              <text x="624" y="368" text-anchor="middle" font-size="11" font-weight="800" fill="#0f766e">喇叭口一律朝外！僅細小底座對齊吸管，摩擦力矩最小</text>
+              <text x="624" y="388" text-anchor="middle" font-size="11" fill="#475569">驗收標準：捏住吸管輕輕撥輪子，必須能絲滑空轉 3 秒以上！</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>挑直桿切雙軸</strong>：將 42 cm 氣球桿在平整桌面滾動，避開微彎段，剪出兩支最筆直的 <strong>16.5 cm</strong> 輪軸（剩餘 9 cm 保留備用）。</li>
+            <li><strong>切吸管並「鉛筆擴圓」</strong>：將 2 支一般吸管各切出 <strong>11.5 cm</strong>（先對比確定兩支切得一樣長），用削尖鉛筆插入切口兩端轉動撐回正圓，徹底消除剪刀造成的毛邊。</li>
+            <li><strong>氣球托包膠帶變「無縫正圓輪」</strong>：4 個氣球托外緣都有卡氣球的小缺口，用透明膠帶沿外緣拉緊平整繞貼 <strong>剛好 1 圈</strong>（接頭壓平不重疊），徹底消除滾動跳動。</li>
+            <li><strong>塗石墨並組裝留間隙</strong>：用 2B/HB 鉛筆把兩支 16.5 cm 氣球桿中段塗上一層石墨粉；套入 11.5 cm 吸管，再將氣球托<strong>喇叭口朝外</strong>緊緊插上兩端，保留總計 <strong>2~3 mm 左右滑動間隙</strong>（不可頂死吸管！）。</li>
+            <li><strong>手轉偏心檢查</strong>：捏住吸管高速撥動輪子，從側面看輪緣是否左右晃動（Wobble）；若氣球托插歪，輕輕扳正直到旋轉像陀螺一樣穩、空轉超過 3 秒！</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼要「喇叭口朝外」？</div>
+            摩擦力矩 τ = μ · N · r。喇叭口朝外時，吸管端面頂到的是氣球托細細的圓頸底座（接觸半徑 r 極小），而且大圓唇遠離車體絕不會蹭到紙板！同時氣球桿幾乎全程受吸管保護，受力點緊貼吸管出口，完全不會下垂外八字！
+          </div>
+
+          <div class="callout warn">
+            <div class="callout-title">如果氣球托插上氣球桿有點鬆怎麼辦？</div>
+            如果輪子會空轉打滑還好（甚至單輪獨立轉更順？不，太鬆會左右搖擺偏航！），可以在氣球桿末端薄薄繞半圈膠帶再緊塞進氣球托，確保輪面與輪軸絕對垂直 90°！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(3)">← 上一步</button>
+        <button class="btn primary" onclick="goStep(5)">下一步：四輪同軸平行裝 →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 5 ==================== -->
+    <article class="step-section hidden" data-step="5">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 05</span>
+          <h2>四輪同軸共面安裝（免尺平行鎖定 ＋ 不壓扁膠帶橋接法）</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-a">組員 A</span>
+          <span class="tag role-b">組員 B 協作</span>
+          <span class="tag time">19:00 - 25:00 (6 min)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+                </marker>
+              </defs>
+              <text x="20" y="26" font-size="14.5" font-weight="800" fill="#0f172a">車底仰躺安裝視圖（上）與 吸管防壓扁橋接貼法剖面（下）</text>
+
+              <!-- TOP: Bottom View of Car -->
+              <rect x="20" y="40" width="800" height="230" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="36" y="62" font-size="12" font-weight="800" fill="#2563eb">底盤仰躺底視圖（Bottom View）：先整組穿好輪軸再黏貼，用「紙條對比法」驗證 L左 ＝ L右！</text>
+
+              <!-- Car bottom silhouette (Nose at left x=110, Rear at right x=650) -->
+              <polygon points="110,145 110,167 228,105 648,105 648,207 228,207" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+              <line x1="110" y1="156" x2="648" y2="156" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="8 4"/>
+
+              <!-- Front Axle Assembly at x=228 -->
+              <rect x="222" y="96" width="12" height="120" rx="3" fill="#cbd5e1" stroke="#475569" stroke-width="1.8"/>
+              <line x1="228" y1="74" x2="228" y2="238" stroke="#0284c7" stroke-width="4"/>
+              <!-- Front Wheels -->
+              <rect x="208" y="68" width="40" height="16" rx="4" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+              <rect x="208" y="228" width="40" height="16" rx="4" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+              <!-- Tape strips bridging front straw -->
+              <rect x="206" y="112" width="44" height="18" fill="#fbbf24" opacity="0.7" stroke="#d97706"/>
+              <rect x="206" y="182" width="44" height="18" fill="#fbbf24" opacity="0.7" stroke="#d97706"/>
+
+              <!-- Rear Axle Assembly at x=580 -->
+              <rect x="574" y="96" width="12" height="120" rx="3" fill="#cbd5e1" stroke="#475569" stroke-width="1.8"/>
+              <line x1="580" y1="74" x2="580" y2="238" stroke="#0284c7" stroke-width="4"/>
+              <!-- Rear Wheels -->
+              <rect x="560" y="68" width="40" height="16" rx="4" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+              <rect x="560" y="228" width="40" height="16" rx="4" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+              <!-- Tape strips bridging rear straw -->
+              <rect x="558" y="112" width="44" height="18" fill="#fbbf24" opacity="0.7" stroke="#d97706"/>
+              <rect x="558" y="182" width="44" height="18" fill="#fbbf24" opacity="0.7" stroke="#d97706"/>
+
+              <!-- Parallel verification arrows -->
+              <line x1="252" y1="76" x2="556" y2="76" stroke="#16a34a" stroke-width="2" marker-start="url(#arrG)" marker-end="url(#arrG)"/>
+              <rect x="336" y="65" width="136" height="22" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+              <text x="404" y="80" text-anchor="middle" font-size="11.5" font-family="monospace" font-weight="800" fill="#15803d">L左 = 18.6 cm</text>
+
+              <line x1="252" y1="236" x2="556" y2="236" stroke="#16a34a" stroke-width="2" marker-start="url(#arrG)" marker-end="url(#arrG)"/>
+              <rect x="336" y="225" width="136" height="22" rx="5" fill="#dcfce7" stroke="#16a34a"/>
+              <text x="404" y="240" text-anchor="middle" font-size="11.5" font-family="monospace" font-weight="800" fill="#15803d">L右 = 18.6 cm</text>
+
+              <!-- Side callout -->
+              <rect x="668" y="96" width="138" height="122" rx="9" fill="#ffffff" stroke="#94a3b8"/>
+              <text x="737" y="118" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">免尺平行檢驗法</text>
+              <text x="678" y="138" font-size="10.5" fill="#334155">1. 吸管左右各伸出</text>
+              <text x="688" y="153" font-size="10.5" fill="#334155">底板 0.5 cm 對稱</text>
+              <text x="678" y="172" font-size="10.5" fill="#334155">2. 撕一條廢紙條量</text>
+              <text x="688" y="187" font-size="10.5" font-weight="700" fill="#15803d">L左 移去比對 L右</text>
+              <text x="678" y="205" font-size="10.5" font-weight="800" fill="#dc2626">差 &gt;0.5mm 必跑歪！</text>
+
+              <!-- BOTTOM: Correct vs Wrong Taping Cross-section -->
+              <!-- Left: WRONG -->
+              <rect x="20" y="284" width="390" height="132" rx="12" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+              <text x="36" y="308" font-size="12.5" font-weight="800" fill="#b91c1c">❌ 錯誤貼法：硬拉膠帶壓扁吸管 / 泡棉膠歪斜</text>
+              <!-- Cardboard -->
+              <rect x="44" y="366" width="200" height="14" fill="#d6b892" stroke="#78350f"/>
+              <!-- Squashed oval straw -->
+              <ellipse cx="144" cy="358" rx="18" ry="7" fill="#fee2e2" stroke="#dc2626" stroke-width="2.5"/>
+              <circle cx="144" cy="358" r="5.5" fill="#0284c7"/>
+              <!-- Tight tape squashing it -->
+              <path d="M 76 366 L 122 366 L 130 350 L 158 350 L 166 366 L 212 366" fill="none" stroke="#f59e0b" stroke-width="4"/>
+              <text x="258" y="344" font-size="11" font-weight="700" fill="#991b1b">吸管被壓成橢圓！</text>
+              <text x="258" y="362" font-size="10.5" fill="#7f1d1d">內壁死死夾住輪軸</text>
+              <text x="258" y="378" font-size="10.5" fill="#7f1d1d">或泡棉膠彈性軟歪</text>
+              <text x="258" y="394" font-size="10.5" font-weight="800" fill="#dc2626">→ 車子滾不動又跑偏</text>
+
+              <!-- Right: CORRECT -->
+              <rect x="430" y="284" width="390" height="132" rx="12" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+              <text x="446" y="308" font-size="12.5" font-weight="800" fill="#15803d">✅ 正確貼法：雙面膠定位 ＋ 順圓膠帶橋接</text>
+              <!-- Cardboard -->
+              <rect x="454" y="368" width="200" height="14" fill="#d6b892" stroke="#78350f"/>
+              <!-- Thin double-sided tape -->
+              <line x1="538" y1="367" x2="570" y2="367" stroke="#16a34a" stroke-width="2.5"/>
+              <!-- Perfect round straw -->
+              <circle cx="554" cy="353" r="13" fill="#ffffff" stroke="#16a34a" stroke-width="2.5"/>
+              <circle cx="554" cy="353" r="5.5" fill="#0284c7"/>
+              <!-- Smooth arched tape -->
+              <path d="M 484 368 L 535 368 Q 540 340 554 339 Q 568 340 573 368 L 624 368" fill="none" stroke="#f59e0b" stroke-width="4" opacity="0.85"/>
+              <text x="668" y="340" font-size="11" font-weight="800" fill="#15803d">吸管維持 100% 正圓</text>
+              <text x="668" y="357" font-size="10.5" fill="#166534">1. 薄雙面膠先平貼定位</text>
+              <text x="668" y="374" font-size="10.5" fill="#166534">2. 膠帶順弧度貼合紙板</text>
+              <text x="668" y="391" font-size="10.5" font-weight="800" fill="#0f766e">→ 貼完再測空轉 3 秒！</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>薄雙面膠先精準定位</strong>：在車底的「前輪軸線（7.4 cm）」與「後輪軸線（26.0 cm）」上，各貼一條薄雙面膠（<strong>絕不用厚泡棉膠</strong>，厚泡棉膠受壓會變形歪斜）。</li>
+            <li><strong>整組輪軸對齊放上</strong>：將 Step 4 做好的兩組完整輪軸直接壓到雙面膠上，確認吸管左右各伸出底板 <strong>0.5 cm</strong> 對稱。</li>
+            <li><strong>免尺「紙條比對法」測平行</strong>：拿一小條紙板邊緣，左手量測「左前輪到左後輪中心距 L<sub>左</sub>」畫鉛筆記號，立刻移到右側比對 L<sub>右</sub>！兩邊必須<strong>誤差小於 0.5 mm</strong>！</li>
+            <li><strong>順圓膠帶橋接鎖固</strong>：每根吸管左右兩端各用一條膠帶跨貼鎖在底板上，<strong>手指只壓紙板處、絕不重壓吸管頂部</strong>，維持吸管正圓！貼完立刻翻正車體，確認四輪同時著地不翹腳、空轉依舊超滑順！</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼「薄雙面膠」完勝「雙面泡棉膠」？</div>
+            泡棉膠中間是海綿，車子放地上或高速噴射時會壓縮回彈，讓前後輪軸的角度悄悄跑掉 1°~2°。薄雙面膠 + 表面膠帶橋接是「剛性定位」，四輪永遠共面且平行！
+          </div>
+
+          <div class="callout tip">
+            <div class="callout-title">試跑前先別黏太死！</div>
+            先各貼 2 條膠帶固定，等 Step 7「無氣滑行測試」確認走筆直直線後，再於吸管中央加貼第 3 條補強膠帶永久鎖死！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(4)">← 上一步</button>
+        <button class="btn primary" onclick="goStep(6)">下一步：粗管直噴氣密鎖 →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 6 ==================== -->
+    <article class="step-section hidden" data-step="6">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 06</span>
+          <h2>粗吸管低阻直噴動力組 & 橡皮筋雙層氣密鎖死</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-c">組員 C（動力手）</span>
+          <span class="tag time">03:00 - 15:00 + 25:00 合體</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arrO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+                </marker>
+                <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                </marker>
+              </defs>
+              <text x="20" y="26" font-size="14.5" font-weight="800" fill="#0f172a">整車縱向透視剖面圖（Side Cutaway）：低重心推力線 ＋ 15° 防折脖微仰進氣</text>
+
+              <!-- Ground Line -->
+              <line x1="28" y1="366" x2="812" y2="366" stroke="#334155" stroke-width="2.5"/>
+
+              <!-- Car Side Profile (Nose at left x=95, Rear at right x=610) -->
+              <!-- Floor deck y=312 -->
+              <!-- Side wall height 5.25cm (~82px) => wall top y=230, nose tapers down to y=278 at x=95 -->
+              <polygon points="95,312 95,278 220,230 610,230 610,312" fill="#e0f2fe" fill-opacity="0.45" stroke="#0d9488" stroke-width="2" stroke-dasharray="5 3"/>
+              <!-- Floor thick line -->
+              <rect x="95" y="308" width="515" height="7" fill="#2563eb" rx="2"/>
+
+              <!-- Part B Mid Support (x=385) & Part A Rear Bulkhead (x=604) -->
+              <rect x="382" y="268" width="8" height="40" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.5"/>
+              <rect x="602" y="232" width="8" height="76" fill="#5eead4" stroke="#0f766e" stroke-width="1.5"/>
+
+              <!-- Front & Rear Wheels (radius 37px => diameter 74px, axle center y=329, touching ground y=366) -->
+              <circle cx="220" cy="329" r="37" fill="#fee2e2" stroke="#dc2626" stroke-width="4.5"/>
+              <circle cx="220" cy="329" r="7" fill="#0284c7"/>
+              <circle cx="545" cy="329" r="37" fill="#fee2e2" stroke="#dc2626" stroke-width="4.5"/>
+              <circle cx="545" cy="329" r="7" fill="#0284c7"/>
+
+              <!-- Inflated 20cm Balloon sitting in V-cradle (Center at x=290, y=150, r=112 -> bottom at y=262!) -->
+              <ellipse cx="288" cy="166" rx="118" ry="102" fill="#fecaca" fill-opacity="0.58" stroke="#dc2626" stroke-width="2.5"/>
+              <!-- Balloon Neck connecting smoothly at 18 deg angle -->
+              <path d="M 386 216 Q 408 232 422 252 L 408 265 Q 388 250 364 246 Z" fill="#ef4444" opacity="0.85"/>
+              <text x="288" y="148" text-anchor="middle" font-size="14" font-weight="800" fill="#991b1b">10 吋氣球（充至 Ø 19.5~19.8 cm）</text>
+              <text x="288" y="168" text-anchor="middle" font-size="11.5" fill="#7f1d1d">穩坐 V 型槽中央・前中配重超穩</text>
+
+              <!-- Coarse Bendable Straw:
+                   Short inlet end enters balloon neck from (388,246) angled slightly up 18 deg to bend joint at (428,284),
+                   then straight horizontal from (428,284) to rear exit at (642,284)! (exceeding rear x=610 by ~1.5cm) -->
+              <path d="M 392 254 L 426 284 L 644 284" fill="none" stroke="#ea580c" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 392 254 L 426 284 L 644 284" fill="none" stroke="#fff7ed" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <!-- Animated internal airflow & exhaust jet -->
+              <path d="M 358 224 Q 385 246 426 284 L 788 284" fill="none" stroke="#ea580c" stroke-width="3.5" class="anim-flow" marker-end="url(#arrO)"/>
+              <line x1="654" y1="274" x2="770" y2="266" stroke="#fb923c" stroke-width="2" class="anim-flow"/>
+              <line x1="654" y1="294" x2="770" y2="302" stroke="#fb923c" stroke-width="2" class="anim-flow"/>
+
+              <!-- Rubber band + Tape airtight seal highlight -->
+              <g transform="translate(405,264) rotate(42)">
+                <rect x="-12" y="-12" width="24" height="24" rx="4" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="3 2"/>
+                <line x1="-6" y1="-10" x2="-6" y2="10" stroke="#ca8a04" stroke-width="3"/>
+                <line x1="0" y1="-10" x2="0" y2="10" stroke="#ca8a04" stroke-width="3"/>
+                <line x1="6" y1="-10" x2="6" y2="10" stroke="#ca8a04" stroke-width="3"/>
+              </g>
+
+              <!-- Thrust Reaction Force Arrow -->
+              <line x1="210" y1="284" x2="54" y2="284" stroke="#2563eb" stroke-width="5" marker-end="url(#arrBlue)"/>
+              <text x="132" y="268" text-anchor="middle" font-size="13" font-weight="900" fill="#1d4ed8">反作用推力 F</text>
+              <text x="132" y="302" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e40af">貼近重心・零抬頭！</text>
+
+              <!-- Callouts -->
+              <g font-size="11.5" font-weight="700">
+                <!-- Seal callout -->
+                <line x1="418" y1="252" x2="462" y2="180" stroke="#16a34a" stroke-width="1.5"/>
+                <rect x="444" y="114" width="218" height="66" rx="9" fill="#f0fdf4" stroke="#16a34a"/>
+                <text x="553" y="134" text-anchor="middle" fill="#15803d">① 氣密鎖死＋15°~20° 防折脖</text>
+                <text x="553" y="151" text-anchor="middle" font-size="10.5" fill="#166534">插深 2.5cm → 橡皮筋緊纏 4~5 圈</text>
+                <text x="553" y="167" text-anchor="middle" font-size="10.5" fill="#166534">外包膠帶密封・切勿把粗管勒扁！</text>
+
+                <!-- Exhaust length callout -->
+                <rect x="652" y="196" width="168" height="58" rx="9" fill="#fff7ed" stroke="#ea580c"/>
+                <text x="736" y="215" text-anchor="middle" fill="#c2410c">② 粗管剪短降管阻</text>
+                <text x="736" y="231" text-anchor="middle" font-size="10.5" fill="#7c2d12">尾端只露出車尾 1.5 cm</text>
+                <text x="736" y="246" text-anchor="middle" font-size="10.5" fill="#7c2d12">（總長約 15~16 cm 最佳）</text>
+
+                <!-- Pump note -->
+                <rect x="646" y="316" width="174" height="44" rx="8" fill="#eff6ff" stroke="#2563eb"/>
+                <text x="733" y="334" text-anchor="middle" font-size="11" fill="#1d4ed8">打氣筒由此端直接充氣</text>
+                <text x="733" y="350" text-anchor="middle" font-size="10.5" fill="#1e40af">充飽→手指按住→放手暴衝！</text>
+              </g>
+
+              <!-- Bottom Battle Strategy Bar -->
+              <rect x="28" y="378" width="784" height="40" rx="8" fill="#0f172a"/>
+              <text x="420" y="403" text-anchor="middle" font-size="12.5" font-weight="700" fill="#f8fafc">
+                必勝密技：試跑一律用「1號球」；報到前 3 分鐘才換上全新「2號決戰球」，白賺 10~15% 高壓推力！
+              </text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>裁剪粗可彎吸管</strong>：只保留「短進氣端（約 3.5 cm）＋波紋彎頭＋後直段（約 12 cm）」，讓安裝後尾端剛好超出車尾擋板 <strong>1.5 cm</strong> 即可（多餘長管只會增加摩擦降壓）。</li>
+            <li><strong>雙層氣密鎖死（不勒扁！）</strong>：將粗管短端插入氣球嘴 2.5~3 cm，先用 <strong>1 條橡皮筋纏 4~5 圈</strong>固定，再覆蓋一小段膠帶氣密。<strong>務必對著光往管內看</strong>，確認粗吸管依然是正圓沒被勒扁！</li>
+            <li><strong>彎頭微仰 15°~20° 裝入兩道 U 型槽</strong>：把粗管直段壓入「中前托架」與「尾端擋板」的 U 型槽中，用膠帶從上方封口鎖住（試跑調校期先輕黏方便微調，確定走直線再黏死）。波紋處只微微上揚 15°~20°，讓氣球自然躺在 V 型搖籃裡、脖子完全不打折。</li>
+            <li><strong>吹氣測漏</strong>：從尾端用打氣筒吹飽後按住管口 5 秒，聽氣球接頭有沒有「嘶嘶」漏氣聲；有任何微漏立刻補纏膠帶。</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼「粗吸管直噴」徹底碾壓「細吸管」與「90° 彎管」？</div>
+            ① <strong>管阻大幅下降</strong>：大口徑＋0°~15° 極微彎把氣流能量損耗砍半；<br/>
+            ② <strong>縮短「大氣球風阻期」</strong>：充飽的 20 cm 氣球就像車頂撐開一把降落傘！粗管在 2 秒內高推力爆發並快速洩光氣球，讓車子在迎風面積縮小 80% 的流線狀態下展開超長滑行；<br/>
+            ③ <strong>反覆測距免拆球</strong>：直接由粗管尾端打氣，兩次正式測距之間 15 秒即可完成補氣就位！
+          </div>
+
+          <div class="callout warn">
+            <div class="callout-title">千萬別把氣球豎在 90° 彎管正上方！</div>
+            90° 急彎吃掉約 20% 噴氣動壓，還會拉高重心導致翻車或左右擺動偏出跑道。一定要讓氣球<strong>低趴在 V 型搖籃內</strong>！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(5)">← 上一步</button>
+        <button class="btn primary" onclick="goStep(7)">下一步：雙階段調校必勝 SOP →</button>
+      </div>
+    </article>
+
+    <!-- ==================== STEP 7 ==================== -->
+    <article class="step-section hidden" data-step="7">
+      <div class="step-header">
+        <div class="step-title-wrap">
+          <span class="step-pill">STEP 07</span>
+          <h2>60 分鐘賽場雙階段調校法 & 偏航物理修正法則</h2>
+        </div>
+        <div class="meta-tags">
+          <span class="tag role-a">組員 A</span>
+          <span class="tag role-b">組員 B</span>
+          <span class="tag role-c">組員 C 全員實測</span>
+          <span class="tag time">25:00 - 58:00 (33 min 黃金調校期)</span>
+        </div>
+      </div>
+      <div class="step-body">
+        <div class="visual-pane">
+          <div class="svg-frame">
+            <svg viewBox="0 0 840 430" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arrR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+                </marker>
+                <marker id="arrGr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+                </marker>
+                <marker id="arrO7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+                </marker>
+                <marker id="arrBlue7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                </marker>
+              </defs>
+              <text x="20" y="26" font-size="14.5" font-weight="800" fill="#0f172a">兩階段科學分離調校法：先調「輪軸機械直行」，再調「噴嘴推力對準」</text>
+
+              <!-- Phase 1 Box -->
+              <rect x="20" y="42" width="388" height="178" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+              <text x="36" y="66" font-size="13" font-weight="800" fill="#1d4ed8">第一階段：無氣滑行測試（先不吹氣球！）</text>
+              <text x="36" y="86" font-size="11.5" fill="#334155">從車尾正中輕輕往前推 4~5 公尺，獨立檢驗四輪平行度：</text>
+
+              <!-- Mini car top view turning right -->
+              <rect x="52" y="112" width="66" height="32" rx="5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+              <path d="M 122 128 Q 186 128 228 164" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="5 3" marker-end="url(#arrR)"/>
+              <line x1="122" y1="128" x2="232" y2="128" stroke="#16a34a" stroke-width="2" marker-end="url(#arrGr)"/>
+              <text x="208" y="118" font-size="10.5" font-weight="800" fill="#15803d">理想直線</text>
+              <text x="190" y="176" font-size="10.5" font-weight="800" fill="#dc2626">無氣就往右偏！</text>
+
+              <rect x="250" y="98" width="144" height="108" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+              <text x="322" y="118" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">原因與修正</text>
+              <text x="260" y="138" font-size="10.5" fill="#334155">• 右側軸距 L右 偏短</text>
+              <text x="260" y="155" font-size="10.5" fill="#334155">• 或右輪較緊有煞車</text>
+              <text x="260" y="174" font-size="10.5" font-weight="800" fill="#1d4ed8">→ 鬆開右後軸膠帶</text>
+              <text x="260" y="191" font-size="10.5" font-weight="800" fill="#1d4ed8">　往後微移 0.5mm</text>
+
+              <!-- Phase 2 Box -->
+              <rect x="424" y="42" width="396" height="178" rx="12" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5"/>
+              <text x="440" y="66" font-size="13" font-weight="800" fill="#c2410c">第二階段：充氣 19.5cm 實跑（反作用力向量修正）</text>
+              <text x="440" y="86" font-size="11.5" fill="#334155">無氣走直、充氣卻往右偏 → 噴嘴沒對正或氣球重心偏右！</text>
+
+              <!-- Reaction Force Vector Diagram (Car facing UP for intuitive Left/Right) -->
+              <rect x="440" y="96" width="166" height="114" rx="8" fill="#ffffff" stroke="#fed7aa"/>
+              <!-- Car pointing UP at x=512 -->
+              <polygon points="512,108 498,128 498,172 526,172 526,128" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+              <text x="512" y="148" text-anchor="middle" font-size="10" font-weight="800" fill="#1e3a8a">車頭↑</text>
+              <!-- Fix nozzle pointing down-left -->
+              <line x1="512" y1="172" x2="494" y2="202" stroke="#16a34a" stroke-width="4" marker-end="url(#arrGr)"/>
+              <text x="488" y="204" text-anchor="end" font-size="10" font-weight="800" fill="#15803d">噴口偏左</text>
+              <!-- Reaction pushes tail right -> nose turns left -->
+              <path d="M 528 168 L 552 168" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arrO7)"/>
+              <text x="556" y="172" font-size="10" font-weight="800" fill="#c2410c">尾右推</text>
+              <path d="M 498 118 Q 484 114 474 122" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrBlue7)"/>
+              <text x="484" y="110" text-anchor="end" font-size="10" font-weight="800" fill="#1d4ed8">車頭左修</text>
+
+              <!-- Rule of thumb card -->
+              <rect x="616" y="96" width="192" height="114" rx="8" fill="#ffffff" stroke="#fdba74"/>
+              <text x="712" y="118" text-anchor="middle" font-size="12" font-weight="900" fill="#c2410c">黃金口訣（絕不搞反！）</text>
+              <text x="626" y="140" font-size="11" font-weight="800" fill="#0f172a">• 車子偏右 ➔ 噴口往左微調</text>
+              <text x="626" y="160" font-size="11" font-weight="800" fill="#0f172a">• 車子偏左 ➔ 噴口往右微調</text>
+              <line x1="626" y1="172" x2="796" y2="172" stroke="#fed7aa"/>
+              <text x="626" y="189" font-size="10.5" fill="#7c2d12">同時檢查氣球充氣時有無歪</text>
+              <text x="626" y="203" font-size="10.5" fill="#7c2d12">向單側，塞一點廢紙墊正！</text>
+
+              <!-- BOTTOM: 90cm Official Track & Release Geometry -->
+              <rect x="20" y="234" width="800" height="178" rx="12" fill="#0f172a"/>
+              <text x="38" y="258" font-size="13" font-weight="800" fill="#f8fafc">90 cm 正式跑道釋放戰術：把偏航角壓到 &lt; 0.5°，吃滿 15~22 公尺直線！</text>
+
+              <!-- Track Boundaries -->
+              <rect x="44" y="276" width="748" height="100" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+              <line x1="44" y1="276" x2="792" y2="276" stroke="#facc15" stroke-width="3"/>
+              <line x1="44" y1="376" x2="792" y2="376" stroke="#facc15" stroke-width="3"/>
+              <!-- Center dashed line -->
+              <line x1="44" y1="326" x2="792" y2="326" stroke="#475569" stroke-width="1.5" stroke-dasharray="10 6"/>
+              <!-- Start line -->
+              <line x1="112" y1="276" x2="112" y2="376" stroke="#ffffff" stroke-width="3"/>
+              <text x="112" y="395" text-anchor="middle" font-size="11" font-weight="800" fill="#cbd5e1">起跑線 (0m)</text>
+              <text x="38" y="330" text-anchor="middle" font-size="11" font-weight="800" fill="#facc15" transform="rotate(-90 38 330)">寬 90 cm</text>
+
+              <!-- Distance markers -->
+              <text x="282" y="395" text-anchor="middle" font-size="11" fill="#94a3b8">5m</text>
+              <text x="452" y="395" text-anchor="middle" font-size="11" fill="#94a3b8">10m</text>
+              <text x="622" y="395" text-anchor="middle" font-size="11" fill="#94a3b8">15m</text>
+              <text x="772" y="395" text-anchor="middle" font-size="11" font-weight="800" fill="#4ade80">20m+</text>
+
+              <!-- Bad path (2 deg drift -> out of bounds at 11m!) -->
+              <path d="M 112 326 Q 320 314 488 268" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5 4"/>
+              <text x="492" y="271" font-size="11" font-weight="800" fill="#f87171">偏 2° 就出界變 0 分！</text>
+
+              <!-- Good path (<0.5 deg) -->
+              <line x1="112" y1="326" x2="758" y2="318" stroke="#4ade80" stroke-width="4" class="anim-flow"/>
+              <!-- Car at start -->
+              <rect x="64" y="314" width="48" height="24" rx="4" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+              <!-- Car at finish -->
+              <rect x="720" y="306" width="48" height="24" rx="4" fill="#4ade80" stroke="#ffffff" stroke-width="1.5"/>
+              <text x="640" y="352" font-size="11.5" font-weight="800" fill="#86efac">爆發加速 2 秒 (0~3.5m) ➔ 氣球癟掉低風阻滑行 (3.5~20m)</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guide-pane">
+          <ol class="action-list">
+            <li><strong>第 1 步（25~35 分）：無氣滑行調輪軸</strong>：先不吹氣，從正後方輕推讓車滑行 4 公尺。只要走不直就微調輪軸吸管 0.5 mm，直到無氣能穩定滑出筆直直線，再補貼第 3 條膠帶永久鎖定輪軸。</li>
+            <li><strong>第 2 步（35~50 分）：1 號測試球實跑調噴口</strong>：用自製 19.5 cm 檢驗卡尺每次吹到同大小實跑！記住口訣：<strong>車偏右就把噴口往左微調；車偏左就往右微調</strong>，調好後把粗管牢牢黏死在前後 U 型槽上。</li>
+            <li><strong>第 3 步（50~56 分）：換裝「全新 2 號決戰球」</strong>：報到前換上全新氣球（只預吹 1 次排除內壁沾黏），試跑 1 趟確認直行無異常，立刻補檢所有膠帶與輪軸間隙！</li>
+            <li><strong>第 4 步（56~58 分）：提前報到＋完美放手技巧</strong>：切勿拖到第 60 分鐘壓線！正式放車時，一隻手輕按住粗管尾端出氣口，讓車四輪完全靜止貼地對正跑道中線，<strong>手指垂直往後瞬移鬆開（絕不往前推或往下壓！）</strong>。</li>
+          </ol>
+
+          <div class="callout physics">
+            <div class="callout-title">為什麼「放手瞬間」常害人直接衝出跑道？</div>
+            如果從側面去捏吸管或放手時手指斜撥到車尾，起步 0.1 秒車頭就被撥歪 3°，後面直接撞線失格！正確姿勢：用食指肚<strong>正對噴氣孔正後方輕堵</strong>，倒數 3-2-1 後筆直往正後方抽離手指！
+          </div>
+
+          <div class="callout tip">
+            <div class="callout-title">2 次正式測距戰術配比</div>
+            <strong>第 1 趟（保底高分）</strong>：充到 <strong>19.0 cm</strong> 穩穩拿下一個超高有效成績（避免沒成績）；<br/>
+            <strong>第 2 趟（極限衝榜）</strong>：充到剛好滑過 20 cm 框的 <strong>19.8 cm</strong>，榨出最後一滴推力刷新紀錄！
+          </div>
+        </div>
+      </div>
+      <div class="step-footer">
+        <button class="btn" onclick="goStep(6)">← 上一步</button>
+        <button class="btn primary" onclick="scrollToLab()">前往互動物理模擬與除錯實驗室 ↓</button>
+      </div>
+    </article>
+
+    <!-- ==================== INTERACTIVE LAB ==================== -->
+    <section id="interactiveLab" class="lab-grid no-print">
+      <!-- Simulator -->
+      <div class="panel">
+        <h3>90 cm 跑道實戰物理模擬器（Aero-Wedge V1 vs 傳統盒車）</h3>
+        <p class="panel-sub">以真實流體推進＋氣球洩氣縮小變風阻＋滾動阻力積分模型，直觀感受減重、粗管與偏航角的巨大差異。</p>
+
+        <div class="sim-controls">
+          <div class="ctrl">
+            <label>全車重量 <span id="valMass">36 g</span></label>
+            <input type="range" id="inMass" min="25" max="90" value="36" step="1" oninput="updateSimPreview()"/>
+          </div>
+          <div class="ctrl">
+            <label>偏航誤差角 <span id="valYaw">0.3°</span></label>
+            <input type="range" id="inYaw" min="0" max="3.0" value="0.3" step="0.1" oninput="updateSimPreview()"/>
+          </div>
+          <div class="ctrl">
+            <label>噴氣管構型</label>
+            <select id="inNozzle" onchange="updateSimPreview()">
+              <option value="coarse_straight" selected>粗吸管・0°直噴（本設計推薦）</option>
+              <option value="coarse_90">粗吸管・90°急彎（氣球豎立）</option>
+              <option value="thin_straight">細吸管・直噴（推力弱、耗時長）</option>
+            </select>
+          </div>
+          <div class="ctrl">
+            <label>輪組減阻等級</label>
+            <select id="inFriction" onchange="updateSimPreview()">
+              <option value="pro" selected>頂級：膠帶包圓＋擴口＋鉛筆石墨 (μ=0.015)</option>
+              <option value="mid">進階：僅擴口去毛邊 (μ=0.024)</option>
+              <option value="raw">未處理：原裝缺口＋切口微卡 (μ=0.040)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sim-canvas-wrap">
+          <canvas id="simCanvas" width="680" height="240" role="img" aria-label="90 cm 跑道模擬動畫：顯示小車軌跡、車速與行進距離"></canvas>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <button class="btn primary" onclick="runSimulation()">▶ 開始起跑模擬</button>
+          <button class="btn" onclick="loadPreset('pro')">載入：破風長軸號 (極限版)</button>
+          <button class="btn" onclick="loadPreset('box')">載入：傳統紙盒車 (對照組)</button>
+        </div>
+
+        <div class="sim-readout">
+          <div class="readout-box">
+            <div class="k">有效投影距離</div>
+            <div class="v" id="outDist" style="color:var(--blue);">-- m</div>
+          </div>
+          <div class="readout-box">
+            <div class="k">最高車速</div>
+            <div class="v" id="outVmax">-- m/s</div>
+          </div>
+          <div class="readout-box">
+            <div class="k">噴氣時間</div>
+            <div class="v" id="outBurn">-- s</div>
+          </div>
+          <div class="readout-box">
+            <div class="k">成績判定</div>
+            <div class="v" id="outStatus">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Troubleshooter -->
+      <div class="panel">
+        <h3>現場試跑異常「即時除錯診斷器」</h3>
+        <p class="panel-sub">在臨時試跑區遇到狀況？點擊下方症狀，立刻顯示物理成因與 30 秒修復指令：</p>
+
+        <div class="diag-btns" id="diagBtns">
+          <button class="diag-btn active" onclick="showDiag('right', this)">車子往右偏</button>
+          <button class="diag-btn" onclick="showDiag('left', this)">車子往左偏</button>
+          <button class="diag-btn" onclick="showDiag('short', this)">跑很直但距離短</button>
+          <button class="diag-btn" onclick="showDiag('stall', this)">起步慢/氣吹不完</button>
+          <button class="diag-btn" onclick="showDiag('flip', this)">高速甩尾或抬頭</button>
+          <button class="diag-btn" onclick="showDiag('wheel', this)">輪子喀答跳或卡死</button>
+        </div>
+
+        <div class="diag-result" id="diagResult" aria-live="polite"></div>
+
+        <hr style="border:none; border-top:1px solid var(--border-light); margin:16px 0;"/>
+
+        <h3>報到前最終 8 點鎖車檢核表</h3>
+        <div class="checklist" id="checklist">
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>立體結構明確（鼻錐＋V槽完整無破損）</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>四輪空轉皆順暢超過 3 秒，保留 1.5mm 間隙</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>無氣推滑 4 公尺走筆直直線，輪軸已補第 3 條膠帶</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>粗吸管鎖死於前後雙 U 型槽，0° 水平不晃動</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>氣球與粗吸管接頭零漏氣，管內未勒扁</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>已換裝全新 2 號決戰球並試吹確認無破洞</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>充至 19.5 cm 可輕鬆通過自製檢驗卡尺</span></label>
+          <label class="chk-item"><input type="checkbox" onchange="toggleChk(this)"/><span>倒數 3 分鐘前已完成正式測距區報到！</span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 60-min 3-person Gantt -->
+    <section class="panel" style="margin-bottom:32px;">
+      <h3>3 人團隊・60 分鐘極速賽場分工表（25 分鐘出車、33 分鐘狂調直線！）</h3>
+      <p class="panel-sub">大多數隊伍花 50 分鐘才做好車、沒時間調直線就草草報到。用這張分工表把製作壓縮到 25 分鐘內，贏在調校時間！</p>
+      <div style="overflow-x:auto;">
+        <table class="gantt-table">
+          <thead>
+            <tr>
+              <th style="width:120px;">時間區間</th>
+              <th>組員 A（車體結構手）</th>
+              <th>組員 B（輪軸底盤手）</th>
+              <th>組員 C（動力與戰術手）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>00 ~ 03 分</strong></td>
+              <td colspan="3">全員檢查材料瑕疵（桿直不直、球破不破、瓦楞紋向），有瑕疵立刻向工作人員換新。</td>
+            </tr>
+            <tr>
+              <td><strong>03 ~ 15 分</strong></td>
+              <td>第 1 片 A4 免尺四等分摺線、裁切破風鼻錐、黏合 V 型立體車身。</td>
+              <td>氣球桿切 16.5cm×2、吸管切 11.5cm×2 鉛筆擴圓、氣球托膠帶包圓、塗石墨組裝。</td>
+              <td>裁剪粗吸管、綁緊 1 號試跑球（橡皮筋＋膠帶氣密測漏）；用第 3 片紙板剪 19.5cm 檢驗框。</td>
+            </tr>
+            <tr>
+              <td><strong>15 ~ 25 分</strong></td>
+              <td>從第 2 片紙板剪出尾擋板與前托架並黏上車體，鎖定 78° 角度。</td>
+              <td>與 A 協作：用薄雙面膠＋紙條比對法（L左=L右）安裝前後輪軸並橋接貼牢。</td>
+              <td>把粗吸管動力組裝入雙 U 型槽暫黏固定，檢查全車淨重與對稱度。</td>
+            </tr>
+            <tr>
+              <td><strong>25 ~ 35 分</strong></td>
+              <td colspan="3" style="background:var(--blue-soft);"><strong>【第一階段試跑】</strong>不吹氣！專心做「無氣滑行測試」，微調前後軸直到滑行 4 公尺筆直，再貼第 3 條膠帶鎖死輪軸。</td>
+            </tr>
+            <tr>
+              <td><strong>35 ~ 50 分</strong></td>
+              <td colspan="3" style="background:var(--orange-soft);"><strong>【第二階段試跑】</strong>用 1 號測試球充 19.5cm 實跑，依口訣微調噴口方向與氣球重心；若高速擺尾則加裝車尾垂直安定翼。</td>
+            </tr>
+            <tr>
+              <td><strong>50 ~ 58 分</strong></td>
+              <td>檢查車體所有膠帶與鼻錐防脫落。</td>
+              <td>確認四輪空轉順暢、補塗微量石墨粉。</td>
+              <td><strong>換上全新 2 號決戰球</strong>氣密綁緊，試跑 1 趟確認直行無誤，提前前往正式測距區報到！</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ================= VIEW & STEPPER CONTROL =================
+    let currentStep = 0;
+    let viewMode = 'single'; // 'single' | 'all'
+    const totalSteps = 8;
+    const SMOOTH = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    (function () { // restore step from URL hash (#step-3)
+      const m = /^#step-(\d)$/.exec(location.hash);
+      if (m && Number(m[1]) < totalSteps) currentStep = Number(m[1]);
+    })();
+
+    function renderSteps() {
+      const sections = document.querySelectorAll('.step-section');
+      const tabs = document.querySelectorAll('.step-tab');
+      const rail = document.getElementById('stepperRail');
+
+      if (viewMode === 'all') {
+        sections.forEach(s => s.classList.remove('hidden'));
+        rail.style.display = 'none';
+      } else {
+        rail.style.display = 'block';
+        sections.forEach(s => {
+          const idx = Number(s.dataset.step);
+          s.classList.toggle('hidden', idx !== currentStep);
+        });
+        tabs.forEach(t => {
+          const idx = Number(t.dataset.step);
+          t.classList.toggle('active', idx === currentStep);
+          t.setAttribute('aria-current', idx === currentStep ? 'step' : 'false');
+        });
+      }
+    }
+
+    function goStep(n) {
+      currentStep = Math.max(0, Math.min(totalSteps - 1, n));
+      if (viewMode === 'all') {
+        const target = document.querySelector(`.step-section[data-step="${currentStep}"]`);
+        if (target) target.scrollIntoView({ behavior: SMOOTH, block: 'start' });
+        return;
+      }
+      renderSteps();
+      try { history.replaceState(null, '', '#step-' + currentStep); } catch (e) {}
+      window.scrollTo({ top: 0, behavior: SMOOTH });
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.getElementById('btnModeSingle').setAttribute('aria-pressed', mode === 'single');
+      document.getElementById('btnModeAll').setAttribute('aria-pressed', mode === 'all');
+      document.getElementById('btnModeSingle').classList.toggle('active', mode === 'single');
+      document.getElementById('btnModeAll').classList.toggle('active', mode === 'all');
+      renderSteps();
+    }
+
+    function scrollToLab() {
+      document.getElementById('interactiveLab').scrollIntoView({ behavior: SMOOTH });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (viewMode !== 'single') return;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowRight') goStep(currentStep + 1);
+      if (e.key === 'ArrowLeft') goStep(currentStep - 1);
+    });
+
+    // ================= TROUBLESHOOTER =================
+    const diagData = {
+      right: {
+        title: '車子往右偏（衝向右側跑道邊線）',
+        causes: [
+          '<strong>先測無氣滑行</strong>：若不吹氣就往右偏，代表「右側前後軸距 L右 偏短」，或「右側輪子摩擦較緊」拉住車身。',
+          '<strong>若無氣直行、充氣才偏右</strong>：① 噴氣口微微朝右偏，反作用力把車尾往左推導致車頭轉右；② 氣球充飽後歪倒在車身右側。'
+        ],
+        fixes: [
+          '輪軸問題：撕開右後軸膠帶，將吸管右端往「後方」微調 0.5~1 mm，並檢查右輪有沒有頂死吸管。',
+          '動力問題：記住口訣<strong>「偏右調左」</strong>——把尾端粗吸管噴口微調朝「後偏左」1 mm，並確認氣球穩穩卡在 V 型槽正中。'
+        ]
+      },
+      left: {
+        title: '車子往左偏（衝向左側跑道邊線）',
+        causes: [
+          '<strong>先測無氣滑行</strong>：若不吹氣就往左偏，代表「左側前後軸距 L左 偏短」，或「左側輪子切口毛邊卡住」。',
+          '<strong>若無氣直行、充氣才偏左</strong>：① 噴氣口微微朝左偏，反作用力把車尾往右推；② 氣球充飽後歪向車身左側。'
+        ],
+        fixes: [
+          '輪軸問題：鬆開左後軸膠帶，將吸管左端往「後方」微調 0.5~1 mm，再用紙條比對 L左＝L右。',
+          '動力問題：記住口訣<strong>「偏左調右」</strong>——把尾端粗吸管噴口微調朝「後偏右」1 mm，並把氣球扶正於搖籃中央。'
+        ]
+      },
+      short: {
+        title: '車子走很直，但距離比預期短（例如 < 8 公尺）',
+        causes: [
+          '<strong>氣球疲乏老化</strong>：同一顆球已經吹了 15 次以上，乳膠變鬆、壓力暴跌。',
+          '<strong>隱形漏氣或管口勒扁</strong>：橡皮筋把粗吸管勒扁縮口，或氣球嘴邊緣在漏氣。',
+          '<strong>吸管被膠帶壓扁</strong>：捏起來測試空轉，如果輪子轉不到 2 秒就停，動能全燒在軸承摩擦上。'
+        ],
+        fixes: [
+          '往粗吸管尾端對光看進去，確認圓管暢通沒被橡皮筋勒扁；補纏膠帶抓漏。',
+          '拿起來把四個輪子逐一空轉，卡住的那顆立刻檢查 1.5 mm 間隙並用鉛筆補撐吸管切口、補塗石墨。',
+          '決賽報到前務必換上「全新 2 號決戰球」！'
+        ]
+      },
+      stall: {
+        title: '起步推不動、氣放很慢或最後剩一坨氣出不來',
+        causes: [
+          '<strong>氣球脖子對折（Kink）</strong>：吸管平放角度不對，氣球變軟時把乳膠脖子折死堵住進氣口。',
+          '<strong>誤用細吸管或波紋段彎太死</strong>：流體阻力太大，推力幾乎跟靜摩擦力打平。'
+        ],
+        fixes: [
+          '將粗可彎吸管波紋處調整為 <strong>15°~20° 順暢微仰角</strong>，讓氣球嘴順勢斜上不打折。',
+          '確認氣球嘴不要套太深卡進波紋內，且只用主力粗吸管。'
+        ]
+      },
+      flip: {
+        title: '起跑瞬間暴力甩尾、車頭抬起或翻覆',
+        causes: [
+          '<strong>推力線太高</strong>：噴管架太高，噴氣反作用力產生力矩把車頭往地上壓或造成車尾翹起。',
+          '<strong>放手時手指斜撥到車尾</strong>：起跑初速度方向就偏斜。',
+          '<strong>高速空氣動力不穩</strong>：車尾太輕且沒有垂直安定面。'
+        ],
+        fixes: [
+          '檢查前後 U 型槽高度是否維持在低矮的 1.8 cm，確保推力線貼近重心且絕對水平 0°。',
+          '放手改用食指肚在噴口正後方輕按、筆直往正後方瞬移抽開。',
+          '用第 2 片剩餘紙板在車尾左右加裝 4 cm 長的小垂直安定翼（雙垂尾），高速穩如軌道車！'
+        ]
+      },
+      wheel: {
+        title: '行進間發出喀答聲、抖動或單輪鎖死',
+        causes: [
+          '<strong>氣球托外緣缺口沒包平</strong>，或膠帶接頭重疊起皺凸起。',
+          '<strong>輪軸氣球桿本身微彎</strong>，或氣球托沒垂直軸線插歪（偏心搖擺）。',
+          '<strong>氣球托底部死頂著吸管切口</strong>造成端面煞車。'
+        ],
+        fixes: [
+          '重包該輪外圈膠帶（只包 1 圈拉平），並捏住吸管高速空轉觀察是否搖擺，歪了立刻扳正。',
+          '將氣球托往外側輕拔 1 mm，拉出 1.5 mm 端面空氣間隙！'
+        ]
+      }
+    };
+
+    function showDiag(key, btnEl) {
+      document.querySelectorAll('.diag-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      const d = diagData[key];
+      document.getElementById('diagResult').innerHTML = `
+        <div style="font-weight:800; font-size:14.5px; color:#9a3412; margin-bottom:8px;">症狀：${d.title}</div>
+        <div style="font-weight:700; color:#334155; margin-bottom:4px;">物理成因：</div>
+        <ul style="margin:0 0 10px; padding-left:18px;">${d.causes.map(c => `<li>${c}</li>`).join('')}</ul>
+        <div style="font-weight:700; color:#15803d; margin-bottom:4px;">30 秒現場修復：</div>
+        <ul style="margin:0; padding-left:18px; color:#14532d;">${d.fixes.map(f => `<li>${f}</li>`).join('')}</ul>
+      `;
+    }
+
+    function toggleChk(el) {
+      el.closest('.chk-item').classList.toggle('checked', el.checked);
+      try {
+        const s = [...document.querySelectorAll('#checklist input')].map(i => i.checked);
+        localStorage.setItem('aw1-checklist', JSON.stringify(s));
+      } catch (e) {}
+    }
+    (function restoreChecklist() {
+      try {
+        const s = JSON.parse(localStorage.getItem('aw1-checklist') || '[]');
+        document.querySelectorAll('#checklist input').forEach((i, n) => {
+          i.checked = !!s[n];
+          i.closest('.chk-item').classList.toggle('checked', i.checked);
+        });
+      } catch (e) {}
+    })();
+
+    // ================= PHYSICS SIMULATOR (90cm TRACK) =================
+    let simAnimId = null;
+
+    function computeTrajectory(params) {
+      const m = params.massG / 1000; // kg
+      const yawRad = (params.yawDeg * Math.PI) / 180;
+      const g = 9.81;
+      const rho = 1.2;
+
+      // Rolling resistance coefficient
+      const muMap = { pro: 0.015, mid: 0.024, raw: 0.040 };
+      const mu = muMap[params.friction];
+
+      // Nozzle thrust profile (fixed 20cm balloon air volume ~4.19L, air mass ~5.2g)
+      // Total effective impulse & burn time differ due to pipe viscous loss + bend loss
+      const nozzleMap = {
+        coarse_straight: { thrust: 0.125, burnTime: 1.55, cdA_base: 0.0038 }, // Aero-Wedge low CdA
+        coarse_90:       { thrust: 0.095, burnTime: 1.75, cdA_base: 0.0055 }, // 90 deg bend loss + upright box
+        thin_straight:   { thrust: 0.036, burnTime: 4.10, cdA_base: 0.0042 }  // Low thrust, long burn under high balloon drag
+      };
+      const nz = nozzleMap[params.nozzle];
+
+      const dt = 0.01;
+      let t = 0;
+      let x = 0; // forward projection (m)
+      let y = 0; // lateral offset from center (m), track half-width = 0.45m, car half-width = 0.075m => completely out when |y| > 0.45 + 0.075 = 0.525m (strictly check 0.45m edge!)
+      let v = 0;
+      let vmax = 0;
+      let outOfBounds = false;
+      const pts = [];
+
+      // Slight continuous curvature + initial heading error
+      const yawCurvature = yawRad / 12.0; // gradual arc per meter
+
+      for (let i = 0; i < 6000; i++) { // up to 60 s so long coasts are not cut off
+        const burnFrac = Math.max(0, 1 - t / nz.burnTime);
+        // Balloon radius shrinks with remaining volume^(1/3)
+        const rBalloon = burnFrac > 0 ? 0.10 * Math.cbrt(burnFrac) : 0.015;
+        const balloonArea = Math.PI * rBalloon * rBalloon;
+        const cdA = nz.cdA_base + 0.45 * balloonArea;
+
+        // Thrust curve: slight peak at start & near end, tapers to 0 at burnTime
+        const F_thrust = t < nz.burnTime ? nz.thrust * (0.85 + 0.3 * Math.sin(Math.PI * (t / nz.burnTime))) : 0;
+        const F_roll = mu * m * g;
+        const F_drag = 0.5 * rho * cdA * v * v;
+
+        const F_net = F_thrust - F_roll - F_drag;
+        const a = F_net / m;
+
+        if (v === 0 && F_thrust <= F_roll) break;
+
+        v = Math.max(0, v + a * dt);
+        if (v > vmax) vmax = v;
+
+        const heading = yawRad + yawCurvature * x;
+        const ds = v * dt;
+        x += ds * Math.cos(heading);
+        y += ds * Math.sin(heading);
+        t += dt;
+
+        // Check completely out of 90cm track (half width 0.45m + half car width 0.075m)
+        if (Math.abs(y) > 0.48) {
+          outOfBounds = true;
+          pts.push({ t, x, y, v, rBalloon, out: true });
+          break;
+        }
+
+        if (i % 2 === 0) {
+          pts.push({ t, x, y, v, rBalloon, out: false });
+        }
+
+        if (t > nz.burnTime && v <= 0.005) break;
+      }
+
+      return { pts, finalX: x, vmax, burnTime: nz.burnTime, outOfBounds };
+    }
+
+    function getSimParams() {
+      return {
+        massG: Number(document.getElementById('inMass').value),
+        yawDeg: Number(document.getElementById('inYaw').value),
+        nozzle: document.getElementById('inNozzle').value,
+        friction: document.getElementById('inFriction').value
+      };
+    }
+
+    function drawSimFrame(result, frameIdx) {
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = 680, H = 240; // logical size; backing store scales with DPR for sharp lines
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== W * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Background
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, W, H);
+
+      // Track coordinate mapping: X from 0 to 25m -> px 46 to W-24
+      const maxMeters = 25;
+      const padL = 46;
+      const padR = 24;
+      const scaleX = (W - padL - padR) / maxMeters;
+      const trackCenterY = H / 2;
+      // 90cm track width -> 126px (so 1m lateral = 140px, visually clear!)
+      const trackHalfPx = 63; // 0.45m * 140
+      const scaleY = trackHalfPx / 0.45;
+
+      // Track floor
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(padL, trackCenterY - trackHalfPx, W - padL - padR, trackHalfPx * 2);
+
+      // Distance grid every 5m
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      for (let m = 0; m <= maxMeters; m += 5) {
+        const px = padL + m * scaleX;
+        ctx.beginPath();
+        ctx.moveTo(px, trackCenterY - trackHalfPx);
+        ctx.lineTo(px, trackCenterY + trackHalfPx);
+        ctx.stroke();
+        ctx.fillText(m + 'm', px, trackCenterY + trackHalfPx + 18);
+      }
+
+      // Yellow boundary lines (90cm track)
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, trackCenterY - trackHalfPx);
+      ctx.lineTo(W - padR, trackCenterY - trackHalfPx);
+      ctx.moveTo(padL, trackCenterY + trackHalfPx);
+      ctx.lineTo(W - padR, trackCenterY + trackHalfPx);
+      ctx.stroke();
+
+      // Center dashed line
+      ctx.strokeStyle = '#475569';
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(padL, trackCenterY);
+      ctx.lineTo(W - padR, trackCenterY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Start line
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(padL, trackCenterY - trackHalfPx);
+      ctx.lineTo(padL, trackCenterY + trackHalfPx);
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('90 cm 跑道上邊界（完全駛出＝無效）', padL + 6, trackCenterY - trackHalfPx - 8);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('起跑線', 4, trackCenterY + 4);
+
+      if (!result.pts.length) return;
+      const idx = Math.min(frameIdx, result.pts.length - 1);
+
+      // Draw trajectory trail
+      ctx.beginPath();
+      for (let i = 0; i <= idx; i++) {
+        const p = result.pts[i];
+        const px = padL + Math.min(p.x, maxMeters) * scaleX;
+        const py = trackCenterY + p.y * scaleY;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = result.outOfBounds && idx === result.pts.length - 1 ? '#ef4444' : '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Draw Car + Shrinking Balloon at current frame
+      const cur = result.pts[idx];
+      const cx = padL + Math.min(cur.x, maxMeters) * scaleX;
+      const cy = trackCenterY + cur.y * scaleY;
+
+      // Exhaust flame during burn phase
+      if (cur.t < result.burnTime && !cur.out) {
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, cy);
+        ctx.lineTo(cx - 28 - Math.random() * 10, cy - 5);
+        ctx.lineTo(cx - 28 - Math.random() * 10, cy + 5);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Car body
+      ctx.fillStyle = cur.out ? '#ef4444' : '#4ade80';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 14, cy);
+      ctx.lineTo(cx + 6, cy - 8);
+      ctx.lineTo(cx - 14, cy - 8);
+      ctx.lineTo(cx - 14, cy + 8);
+      ctx.lineTo(cx + 6, cy + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Balloon on top (shrinks dynamically!)
+      const bRad = Math.max(2, cur.rBalloon * 130);
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.82)';
+      ctx.beginPath();
+      ctx.arc(cx - 1, cy, bRad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Live HUD overlay
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'right';
+      const phaseText = cur.out
+        ? 'OUT OF BOUNDS (出界無效!)'
+        : cur.t < result.burnTime
+          ? '噴氣加速期 (Thrust Phase)'
+          : '低風阻滑行期 (Coast Phase)';
+      ctx.fillText(`t=${cur.t.toFixed(2)}s | v=${cur.v.toFixed(2)}m/s | x=${cur.x.toFixed(2)}m | ${phaseText}`, W - 12, 20);
+    }
+
+    function updateReadout(res) {
+      document.getElementById('outDist').textContent = res.outOfBounds ? '0.00 m' : res.finalX.toFixed(2) + ' m';
+      document.getElementById('outDist').style.color = res.outOfBounds ? 'var(--red)' : 'var(--blue)';
+      document.getElementById('outVmax').textContent = res.vmax.toFixed(2) + ' m/s';
+      document.getElementById('outBurn').textContent = res.burnTime.toFixed(2) + ' s';
+      const st = document.getElementById('outStatus');
+      if (res.outOfBounds) {
+        st.textContent = '出界無效';
+        st.style.color = 'var(--red)';
+      } else if (res.finalX >= 15) {
+        st.textContent = '奪冠級距!';
+        st.style.color = 'var(--green)';
+      } else if (res.finalX >= 10) {
+        st.textContent = '優秀有效';
+        st.style.color = 'var(--blue)';
+      } else {
+        st.textContent = '有效偏短';
+        st.style.color = 'var(--amber)';
+      }
+    }
+
+    function updateSimPreview() {
+      const p = getSimParams();
+      document.getElementById('valMass').textContent = p.massG + ' g';
+      document.getElementById('valYaw').textContent = p.yawDeg.toFixed(1) + '°';
+      if (simAnimId) cancelAnimationFrame(simAnimId);
+      const res = computeTrajectory(p);
+      drawSimFrame(res, res.pts.length - 1);
+      updateReadout(res);
+    }
+
+    function runSimulation() {
+      const p = getSimParams();
+      const res = computeTrajectory(p);
+      updateReadout(res);
+      if (simAnimId) cancelAnimationFrame(simAnimId);
+      let idx = 0;
+      const step = Math.max(2, Math.ceil(res.pts.length / 200)); // ~3 s animation however long the run
+      function stepAnim() {
+        drawSimFrame(res, idx);
+        idx += step;
+        if (idx < res.pts.length) {
+          simAnimId = requestAnimationFrame(stepAnim);
+        } else {
+          drawSimFrame(res, res.pts.length - 1);
+        }
+      }
+      stepAnim();
+    }
+
+    function loadPreset(type) {
+      if (type === 'pro') {
+        document.getElementById('inMass').value = 36;
+        document.getElementById('inYaw').value = 0.3;
+        document.getElementById('inNozzle').value = 'coarse_straight';
+        document.getElementById('inFriction').value = 'pro';
+      } else {
+        document.getElementById('inMass').value = 72;
+        document.getElementById('inYaw').value = 1.6;
+        document.getElementById('inNozzle').value = 'coarse_90';
+        document.getElementById('inFriction').value = 'raw';
+      }
+      updateSimPreview(); // sync slider labels with preset values
+      runSimulation();
+    }
+
+    // Init on load
+    renderSteps();
+    showDiag('right', document.querySelector('.diag-btn'));
+    updateSimPreview();
+  </script>
+</body>
+</html>
